@@ -1,7 +1,7 @@
 # RECIPE: Thulaib Home (Command Centre, role th), the three Shiara Home gaps and the week goals card in both
 Kind: system
 Live: on main since 9 Nov 2026 on Thulaib's typed yes (bb_pending 1606), at https://businessboosterlk.github.io/bb-command-centre/. Thulaib Home is commit dc8b4b9, Shiara gaps 1 to 3 are b5945a6.
-Last verified: 2026-11-30, by HEAD GOALS APPROVAL (the Goals this week card in both Homes: 110 of 110 on home.check.mjs, 160 of 160 on the new goals.check.mjs, 210 of 210 on the click path). The card is committed on branch `due-date-required` and waits for Thulaib's typed yes to reach main.
+Last verified: 2026-11-30, by HEAD GOALS APPROVAL (the Goals this week card in both Homes: 110 of 110 on home.check.mjs, 160 of 160 on the new goals.check.mjs, 210 of 210 on the click path). The card is pushed as `origin/claude/head-goals-approval-card`, cc8a295, cut from origin/main so it carries this card alone. It waits for Thulaib's typed yes to reach main.
 Previous: 2026-11-09, by THULAIB SHIARA DASHBOARDS 2
 
 Checked by `python3 ~/bb-systems/qa/recipe-check.py <this folder>`. A fresh chat rebuilds from this file
