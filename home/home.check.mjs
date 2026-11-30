@@ -3,15 +3,38 @@
 import { chromium } from '/Users/thulaibhassen/bb-systems/batch/node_modules/playwright/index.mjs';
 const BASE = process.argv[2] || 'http://127.0.0.1:8793/index.html';
 const rows = []; let fails = 0;
+/* The goals card is checked against a made up week, because filing a test goal in head_week_goals
+   would write a false record of somebody's real week. The two names are names nobody holds, so no
+   picture of this check can be read as a real person's goals, and the decide call is answered in
+   the browser and never forwarded. */
+const T0 = new Date(Date.now() + 19800000).toISOString().slice(0, 10);
+const MON = (() => { const t = Date.parse(T0 + 'T00:00:00Z'), d = (new Date(t).getUTCDay() + 6) % 7; return new Date(t - d * 86400000).toISOString().slice(0, 10); })();
+const REFUSAL = 'Only Thulaib and Shiara can approve a week.';
+const GOALS = () => [
+  { person: 'ZZ CHECK ONE', week_start: MON, goals: [{ text: 'Three graphics out by Wednesday' }, { text: 'Two client calls made' }, { text: 'Close the Leon brief' }],
+    goals_saved_at: MON + 'T03:30:00Z', goals_fp: 'fp1', thulaib_ok: null, thulaib_ok_fp: null, shiara_ok: null, shiara_ok_fp: null, suggestion: null, suggestion_by: null, suggestion_at: null },
+  { person: 'ZZ CHECK TWO', week_start: MON, goals: [{ text: 'Ship the SMM calendar' }, { text: 'Clear the brief inbox' }],
+    goals_saved_at: MON + 'T04:10:00Z', goals_fp: 'fp2', thulaib_ok: MON + 'T05:00:00Z', thulaib_ok_fp: 'fp2', shiara_ok: null, shiara_ok_fp: null,
+    suggestion: 'Make the calendar the only goal this week', suggestion_by: 'SHIARA', suggestion_at: MON + 'T05:05:00Z' }
+];
 const pass = (n, ok, d = '') => { rows.push(`${ok ? 'PASS' : 'FAIL'}  ${n}${d ? '  [' + d + ']' : ''}`); if (!ok) fails++; };
 const b = await chromium.launch();
 for (const [L, opts] of [['phone', { viewport: { width: 402, height: 874 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true }], ['desk', { viewport: { width: 1440, height: 900 } }]]) {
   const ctx = await b.newContext(opts);
   await ctx.addInitScript(() => { try { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('bb_cc_role', 'th'); localStorage.setItem('bb_cc_rt', 'test-refresh'); sessionStorage.setItem('seeded', '1'); } } catch (e) {} });
   const writes = [], errs = [], dropped = [];
+  let refuse = false;   /* flipped on for one press, to see a refusal reach the screen in the words it came back in */
   await ctx.route(/supabase\.co\//, async route => {
     const req = route.request(), u = new URL(req.url());
     if (u.pathname.startsWith('/auth/v1/token')) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ access_token: 'test-token', refresh_token: 'test-refresh', expires_in: 3600 }) });
+    if (req.method() === 'GET' && u.pathname === '/rest/v1/head_week_goals')
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(GOALS()) });
+    if (u.pathname === '/rest/v1/rpc/head_week_goal_decide') {
+      writes.push({ m: req.method(), path: u.pathname, body: req.postData() });
+      const sent = JSON.parse(req.postData() || '{}');
+      return route.fulfill({ status: 200, contentType: 'application/json',
+        body: JSON.stringify(refuse ? { ok: false, why: REFUSAL } : { ok: true, action: sent.p_action, by: 'THULAIB' }) });
+    }
     if (['GET', 'HEAD'].includes(req.method())) { const h = { ...req.headers() }; delete h['authorization']; if (h['apikey']) h['authorization'] = 'Bearer ' + h['apikey']; return route.continue({ headers: h }); }
     writes.push({ m: req.method(), path: u.pathname, body: req.postData() });
     return route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
@@ -101,6 +124,56 @@ for (const [L, opts] of [['phone', { viewport: { width: 402, height: 874 }, devi
     const other = writes.slice(w4).filter(w => !/bb_pending_close|error_log|bb-alert|bb_ops_form_sent|cc_notifications/.test(w.path));
     pass(`${L} Done writes nothing else`, other.length === 0, other.map(w => w.path).join());
   }
+  /* goals card: his two presses, Approve and Suggest a goal. The week is stubbed, the decision is
+     answered in the browser, and nothing reaches the database. */
+  await home(); await p.waitForTimeout(600);
+  const gRows = await p.locator('#thh-goals-rows .thh-g').count();
+  const gBadge = (await p.$eval('#thh-goals-n', x => x.textContent.trim())) || '';
+  pass(`${L} the goals card lists the week and counts what waits on him`, gRows === 2 && gBadge === '1', gRows + ' rows, badge "' + gBadge + '"');
+  const gTxt = await p.$eval('#thh-goals-rows', x => x.innerText);
+  pass(`${L} the card shows the goals, who the week waits on and the suggestion already left`,
+    /Three graphics out by Wednesday/.test(gTxt) && /Waiting on Thulaib and Shiara/.test(gTxt) && /Waiting on Shiara/.test(gTxt) && /Suggestion from Shiara/.test(gTxt),
+    gTxt.replace(/\n/g, ' / ').slice(0, 240));
+  const okN = await p.locator('#thh-goals-rows [data-thh-gok]').count(), sgN = await p.locator('#thh-goals-rows [data-thh-gsg]').count();
+  pass(`${L} Approve shows only on the week he has not approved, Suggest on both`, okN === 1 && sgN === 2, okN + ' Approve, ' + sgN + ' Suggest');
+  let w5 = writes.length;
+  await p.locator('#thh-goals-rows [data-thh-gok]').first().click(); await p.waitForTimeout(1600);
+  let dec = writes.slice(w5).filter(w => /head_week_goal_decide/.test(w.path));
+  let sent = dec[0] ? JSON.parse(dec[0].body) : {};
+  pass(`${L} Approve sends one decide call for that week through the Auth door`,
+    dec.length === 1 && sent.p_action === 'approve' && sent.p_person === 'ZZ CHECK ONE' && sent.p_week_start === MON
+    && sent.p_app === null && sent.p_token === null && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(String(sent.p_request_id)),
+    JSON.stringify(sent));
+  let other5 = writes.slice(w5).filter(w => !/head_week_goal_decide|error_log|bb-alert|bb_ops_form_sent|cc_notifications/.test(w.path));
+  pass(`${L} Approve writes to nothing else, above all not to head_week_goals itself`, other5.length === 0, other5.map(w => w.m + ' ' + w.path).join());
+  await p.locator('#thh-goals-rows [data-thh-gsg]').first().click(); await p.waitForTimeout(500);
+  pass(`${L} Suggest a goal opens a box`, (await p.locator('#thh-g-t').count()) === 1);
+  w5 = writes.length;
+  await p.fill('#thh-g-t', 'too few'); await p.locator('#thh-goals-rows [data-thh-send]').click(); await p.waitForTimeout(800);
+  let said = await p.$eval('#finc-toast', x => x.innerText).catch(() => '');
+  pass(`${L} a suggestion under ten characters is stopped before it is sent`,
+    writes.slice(w5).filter(w => /head_week_goal_decide/.test(w.path)).length === 0 && /Ten characters or more/.test(said), said);
+  await p.fill('#thh-g-t', 'Make the Leon brief the only goal this week');
+  await p.locator('#thh-goals-rows [data-thh-send]').click(); await p.waitForTimeout(1600);
+  dec = writes.slice(w5).filter(w => /head_week_goal_decide/.test(w.path));
+  sent = dec[0] ? JSON.parse(dec[0].body) : {};
+  pass(`${L} Send suggestion sends one decide call carrying the words`,
+    dec.length === 1 && sent.p_action === 'suggest' && /only goal this week/.test(String(sent.p_body)), JSON.stringify(sent).slice(0, 220));
+  pass(`${L} the box shuts once the suggestion is away`, (await p.locator('#thh-g-t').count()) === 0);
+  await p.locator('#thh-goals-rows [data-thh-gsg]').first().click(); await p.waitForTimeout(400);
+  w5 = writes.length;
+  await p.locator('#thh-goals-rows [data-thh-gcancel]').click(); await p.waitForTimeout(400);
+  pass(`${L} Cancel shuts the box and writes nothing`,
+    (await p.locator('#thh-g-t').count()) === 0 && writes.slice(w5).filter(w => /head_week_goal/.test(w.path)).length === 0);
+  refuse = true;
+  await p.locator('#thh-goals-rows [data-thh-gok]').first().click(); await p.waitForTimeout(1600);
+  said = await p.$eval('#finc-toast', x => x.innerText).catch(() => '');
+  pass(`${L} a refusal reaches the screen in the words the database sent back`, said.indexOf(REFUSAL) !== -1, said);
+  refuse = false;
+  /* the card must never run past the edge of its own panel, on any size */
+  const gfit = await p.evaluate(() => { const r = document.getElementById('thh-goals-rows'), c = document.getElementById('thh-goals'); if (!r || !c) return null; const a = r.getBoundingClientRect(), b = c.getBoundingClientRect(), pr = parseFloat(getComputedStyle(c).paddingRight); return { rows: Math.round(a.right), inner: Math.round(b.right - pr), page: document.documentElement.scrollWidth, W: innerWidth }; });
+  pass(`${L} the goals card stays inside its panel`, !!gfit && gfit.rows <= gfit.inner + 1 && gfit.page <= gfit.W, JSON.stringify(gfit));
+
   /* tab bar */
   if (L === 'phone') {
     for (const [t, page, word] of [['team', 'page-team', 'Team'], ['money', 'page-finance', 'Money'], ['clients', 'page-clients', 'Clients'], ['home', 'page-thhome', 'Home']]) {

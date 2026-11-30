@@ -20387,6 +20387,7 @@ div.shh-trow{cursor:default}
   .shh-big{font-size:28px}
   .shh-val{min-height:28px}
   .shh-panel{padding:14px 16px;gap:10px}
+  .shh-g-acts .shh-btn{flex:1}
   .shh-ph h3{font-size:13px;color:var(--text-2)}
   .shh-vbtn{grid-template-columns:32px minmax(0,1fr) 18px;gap:10px}
   .shh-vbtn .shh-cl,.shh-vbtn .shh-wt{display:none}
@@ -20396,6 +20397,26 @@ div.shh-trow{cursor:default}
   .shh-apps{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
   .shh-sec-t{font-size:13px;color:var(--text-2);margin:2px 2px 0}
 }
+/* week goals waiting. One row per person with goals filed for this Monday. */
+.shh-gl{display:flex;flex-direction:column}
+.shh-g{padding:13px 0;border-top:1px solid var(--border);min-width:0}
+.shh-gl>.shh-g:first-child{border-top:0}
+.shh-g>b{display:block;font-size:13.5px;font-weight:600;color:var(--text)}
+.shh-g-h{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;min-width:0}
+.shh-g-h b{font-size:13.5px;font-weight:600;color:var(--text)}
+.shh-g-h span{font-size:12px;color:var(--text-3)}
+.shh-g-goals{margin:8px 0 0;padding:0 0 0 18px;display:flex;flex-direction:column;gap:4px}
+.shh-g-goals li{font-size:13px;color:var(--text-2);line-height:1.45;overflow-wrap:anywhere}
+.shh-g-state{font-size:12.5px;color:var(--text-2);margin-top:8px;line-height:1.45}
+.shh-g-state.shh-g-stale{color:var(--red)}
+.shh-g-sugg{margin-top:9px;padding:9px 11px;border-radius:var(--r-sm);background:var(--surface-2);border:1px solid var(--border)}
+.shh-g-sugg b{display:block;font-size:12px;font-weight:600;color:var(--text-2)}
+.shh-g-sugg span{display:block;font-size:12.5px;color:var(--text);margin-top:3px;line-height:1.45;overflow-wrap:anywhere}
+.shh-g-acts{display:flex;gap:6px;margin-top:10px}
+.shh-g-box{margin-top:10px;display:flex;flex-direction:column;gap:8px}
+.shh-g-box textarea{width:100%;min-height:78px;padding:9px 11px;border-radius:var(--r-sm);border:1px solid var(--border-strong);background:var(--surface);color:var(--text);font-family:inherit;font-size:13px;line-height:1.45;resize:vertical}
+.shh-g-box textarea:focus-visible{outline:2px solid var(--sh-btn);outline-offset:1px}
+.shh-g-note{font-size:12px;color:var(--text-3);line-height:1.45}
 .shh-ph-only{display:none}
 @media(max-width:900px){.shh-desk-only{display:none}}
 @media(min-width:901px){.shh-more-ph{display:none}}
@@ -20425,6 +20446,14 @@ div.shh-trow{cursor:default}
         <span class="shh-calm">Drafts and signed contracts need a contracts list before they can show here.</span>
       </button>
     </div>
+    <!-- WEEK GOALS WAITING. head_week_goals for this Monday. Approve the week or say what the
+         goal should be. Every press goes to head_week_goal_decide, never to the table. -->
+    <section class="shh-card shh-panel" id="shh-goals" aria-labelledby="shh-goals-t">
+      <div class="shh-ph"><h3 id="shh-goals-t"><span class="shh-ico shh-c-amber" data-shh-i="check"></span>Goals this week</h3><span class="shh-count shh-num" id="shh-goals-n"></span></div>
+      <div class="shh-calm">Approve the week as it stands or say what the goal should be. Only you and Thulaib can.</div>
+      <div class="shh-gl" id="shh-goals-rows"></div>
+      <div class="shh-calm shh-num" id="shh-goals-wk"></div>
+    </section>
     <div class="shh-lower">
       <section class="shh-card shh-panel" id="shh-check" aria-label="Last check">
         <div class="shh-ph"><h3><span class="shh-ico shh-c-amber" data-shh-i="check"></span>Last check <span class="shh-count shh-num" id="shh-check-n"></span></h3><button type="button" class="shh-btn" id="shh-check-open"><span class="shh-more-desk">Open Approvals</span><span class="shh-more-ph">Approvals</span><span data-shh-i="chevR"></span></button></div>
@@ -20669,6 +20698,142 @@ div.shh-trow{cursor:default}
     src.forEach(function(c){ if(c && c.id != null) m[c.id] = c.name; });
     return m;
   }
+  /* ── WEEK GOALS WAITING. head_week_goals, the module in ~/bb-systems/head-week-goals.
+     His ask of 30 November 2026: "so me and shiara can give approval or suggestion on what should
+     be the goal for that person". Two presses live here, Approve and Suggest a goal.
+     BOTH GO THROUGH ONE FUNCTION IN THE DATABASE, head_week_goal_decide, which proves the caller
+     is Thulaib or Shiara from the Auth sign in and refuses everybody else. The page holds UPDATE
+     on five goal columns and on none of the approval ones, so a direct write here would be
+     refused with 42501 even if somebody wrote one. This card decides what is DRAWN. It never
+     decides what is allowed.
+     The sentences below match the four apps word for word so a head reading their own dashboard
+     and Shiara reading this card never see two different verdicts on the same week. The original
+     is ~/bb-systems/head-week-goals/parts/CLAUDE-wiring.js; the Command Centre carries none of
+     that module's parts, so it is restated and not shared. ── */
+  var SH_GOALS = { week:'', rows:null, open:'' };   /* open: whose suggestion box is out, by name */
+  function cap1(s){ s = String(s || '').toLowerCase(); return s.replace(/(^|[\s-])([a-z])/g, function(m, a, b){ return a + b.toUpperCase(); }); }
+  function mondayOf(ymd){ var t = Date.parse(ymd + 'T00:00:00Z'), dow = (new Date(t).getUTCDay() + 6) % 7; return new Date(t - dow * 86400000).toISOString().slice(0, 10); }
+
+  /* The shell's own toast. `toast` is inside another closure and has never been in scope here, so
+     a message sent to it was never seen: 30 Nov 2026, the goals card's refusals came back silent
+     in the click path and nothing reached the screen. fincToast is the one that is global. */
+  function say(msg){
+    try{ if(typeof fincToast === 'function'){ fincToast(msg); return; } }catch(e){}
+    try{ if(typeof sbWriteToast === 'function'){ sbWriteToast(msg); return; } }catch(e){}
+    try{ if(typeof toast === 'function') toast(msg); }catch(e){}
+  }
+  /* One id per press. A retry of the same press carries the same id, so the database writes one
+     decision; a second tap cannot start a second press because the buttons go dead while it flies. */
+  function uuid(){
+    try{ if(window.crypto && typeof crypto.randomUUID === 'function') return crypto.randomUUID(); }catch(e){}
+    var b = new Uint8Array(16), i;
+    try{ crypto.getRandomValues(b); }catch(e){ for(i = 0; i < 16; i++) b[i] = Math.floor(Math.random() * 256); }
+    b[6] = (b[6] & 15) | 64; b[8] = (b[8] & 63) | 128;
+    var h = [].map.call(b, function(x){ return (x + 256).toString(16).slice(1); }).join('');
+    return h.slice(0, 8) + '-' + h.slice(8, 12) + '-' + h.slice(12, 16) + '-' + h.slice(16, 20) + '-' + h.slice(20);
+  }
+  /* An approval records the fingerprint of the goals it approved. When the goals no longer match
+     it the week reads stale, not approved, because the goals on the screen are not the ones that
+     were read. A week approved before the fingerprints existed carries none and is taken at its
+     word: calling that one changed would be the page inventing a fact. */
+  function goalsState(row){
+    var now = (row && row.goals_fp) ? String(row.goals_fp) : '';
+    function one(ok, fp){ if(!ok) return 'waiting'; if(!now || !fp) return 'yes'; return String(fp) === now ? 'yes' : 'stale'; }
+    var t = one(row && row.thulaib_ok, row && row.thulaib_ok_fp);
+    var s = one(row && row.shiara_ok, row && row.shiara_ok_fp);
+    return { thulaib:t, shiara:s, both:t === 'yes' && s === 'yes', stale:t === 'stale' || s === 'stale' };
+  }
+  function goalsLine(row){
+    var st = goalsState(row), t = st.thulaib === 'yes', s = st.shiara === 'yes';
+    var line = (t && s) ? 'Approved by Thulaib and Shiara' : t ? 'Waiting on Shiara' : s ? 'Waiting on Thulaib' : 'Waiting on Thulaib and Shiara';
+    if(st.stale) line += '. The goals were rewritten after it was approved, so it needs approving again';
+    return line;
+  }
+  function goalText(g){ return (g && typeof g === 'object') ? String(g.text || g.goal || '') : String(g == null ? '' : g); }
+  function goalsWeek(){ return mondayOf(today()); }
+  function goalsSugg(r){
+    var body = (r && r.suggestion) ? String(r.suggestion).trim() : '';
+    if(!body) return '';
+    var by = cap1(r.suggestion_by || '') || 'An approver';
+    var on = r.suggestion_at ? ' on ' + dayShort(r.suggestion_at) : '';
+    return '<div class="shh-g-sugg"><b>' + esc('Suggestion from ' + by + on) + '</b><span>' + esc(body) + '</span></div>';
+  }
+  function goalsBox(p){
+    return '<div class="shh-g-box">'
+      + '<label class="shh-sr" for="shh-g-t">What should the goal be</label>'
+      + '<textarea id="shh-g-t" rows="3" maxlength="400" placeholder="' + esc('What should ' + cap1(p) + " do this week instead?") + '"></textarea>'
+      + '<div class="shh-g-note">Ten characters or more. The first 400 are kept. A suggestion takes back your own approval, so the week waits on you again.</div>'
+      + '<div class="shh-g-acts"><button type="button" class="shh-btn shh-btn-p" data-shh-send="' + esc(p) + '">Send suggestion</button>'
+      + '<button type="button" class="shh-btn" data-shh-gcancel="1">Cancel</button></div></div>';
+  }
+  function goalsRow(r){
+    var p = String(r.person || ''), st = goalsState(r), mine = st.shiara;
+    var goals = (Array.isArray(r.goals) ? r.goals : []).slice(0, 3).map(function(g){ return '<li>' + esc(goalText(g)) + '</li>'; }).join('');
+    var acts = SH_GOALS.open === p ? goalsBox(p)
+      : '<div class="shh-g-acts">'
+        + (mine === 'yes' ? '' : '<button type="button" class="shh-btn shh-btn-p" data-shh-gok="' + esc(p) + '">Approve</button>')
+        + '<button type="button" class="shh-btn" data-shh-gsg="' + esc(p) + '">Suggest a goal</button></div>';
+    return '<div class="shh-g" data-shh-grow="' + esc(p) + '">'
+      + '<div class="shh-g-h"><b>' + esc(cap1(p)) + '</b><span>' + esc(r.goals_saved_at ? 'Filed ' + dayShort(r.goals_saved_at) : 'Filed earlier') + '</span></div>'
+      + '<ul class="shh-g-goals">' + goals + '</ul>'
+      + '<div class="shh-g-state' + (st.stale ? ' shh-g-stale' : '') + '">' + esc(goalsLine(r)) + '</div>'
+      + goalsSugg(r) + acts + '</div>';
+  }
+  function paintGoals(rows, week){
+    var el = $('shh-goals-rows'), n = $('shh-goals-n'), wk = $('shh-goals-wk');
+    SH_GOALS.week = week || SH_GOALS.week; SH_GOALS.rows = rows;
+    wk.textContent = SH_GOALS.week ? 'Week beginning ' + dayShort(SH_GOALS.week + 'T00:00:00+05:30') : '';
+    if(!rows){
+      n.textContent = '';
+      el.innerHTML = '<div class="shh-g"><b>Not read</b><div class="shh-g-note">This week\'s goals could not be read. Open Home again to try.</div></div>';
+      return;
+    }
+    var live = rows.filter(function(r){ return Array.isArray(r.goals) && r.goals.length; });
+    var waiting = live.filter(function(r){ return goalsState(r).shiara !== 'yes'; });
+    n.textContent = waiting.length ? String(waiting.length) : '';
+    if(!live.length){
+      el.innerHTML = '<div class="shh-g"><b>No goals are filed for this week yet</b>'
+        + '<div class="shh-g-note">Each head files their week on their own dashboard. The week lands here for you to approve.</div></div>';
+      return;
+    }
+    el.innerHTML = live.map(goalsRow).join('');
+  }
+  async function readGoals(week){
+    return await rd('head_week_goals', '?select=person,week_start,goals,goals_saved_at,goals_fp,thulaib_ok,thulaib_ok_fp,'
+      + 'shiara_ok,shiara_ok_fp,suggestion,suggestion_by,suggestion_at&week_start=eq.' + week + '&goals_saved_at=not.is.null&order=person');
+  }
+  async function loadGoals(){
+    var w = goalsWeek();
+    paintGoals(await readGoals(w), w);
+  }
+  /* ONE CALL PER PRESS, and never a direct write to the table. The function always answers with
+     jsonb carrying a `why` a person can read, so the refusal is shown as it comes back rather
+     than as a Postgres code. */
+  async function decideGoal(person, week, action, body, btn){
+    var rid = uuid(), acts = btn ? btn.closest('.shh-g-acts') : null;
+    var buttons = acts ? [].slice.call(acts.querySelectorAll('button')) : (btn ? [btn] : []);
+    function dead(on){ buttons.forEach(function(b){ b.disabled = !!on; }); }
+    dead(true);
+    try{
+      var res = await fetch(SB_URL + '/rest/v1/rpc/head_week_goal_decide', { method:'POST',
+        headers:{ apikey:SB_KEY, Authorization:bbBearer(), 'Content-Type':'application/json' },
+        body:JSON.stringify({ p_app:null, p_token:null, p_person:person, p_week_start:week,
+          p_action:action, p_body:body || null, p_request_id:rid }) });
+      var out = null; try{ out = await res.json(); }catch(e){ out = null; }
+      /* the function always answers with a jsonb object. Anything else, an array or a plain
+         string, is not an answer from it, so it is never read as a yes. */
+      if(!res.ok || !out || typeof out !== 'object' || Array.isArray(out)){
+        var raw = JSON.stringify(out || '');
+        say(res.status === 401 || /42501|permission denied|sign in/i.test(raw) ? 'Sign in as CEO or COO to approve a week.' : 'Could not save just now. Nothing was changed.');
+        dead(false); return;
+      }
+      if(out.ok === false){ say(out.why || 'That was refused. Nothing was changed.'); dead(false); return; }
+      say(out.why || (action === 'suggest' ? 'Suggestion sent to ' + cap1(person) + '.' : 'Approved ' + cap1(person) + "'s week."));
+      SH_GOALS.open = '';
+      await loadGoals();
+    }catch(e){ say('Could not save just now. Nothing was changed.'); dead(false); }
+  }
+
   function paintCheck(vids, hist, clients){
     var rowsEl = $('shh-check-rows'), v = $('shh-check-v'), more = $('shh-check-more'), n = $('shh-check-n');
     if(!vids){ n.textContent = ''; v.innerHTML = '<span class="shh-big shh-dim">Not read</span>'; rowsEl.innerHTML = ''; more.textContent = 'Could not read the video queue. Open Approvals to try again.'; return; }
@@ -20736,10 +20901,12 @@ div.shh-trow{cursor:default}
 
   async function load(){
     var tok = ++SH.tok, A = authed(), T = today(), prev = prevYm();
+    var wk = mondayOf(T);
     paintHead();
     ['shh-money', 'shh-inv', 'shh-con'].forEach(function(id){ setCard(id, LOADING, '', ''); var b = $(id).querySelector('.shh-bar'); if(b) b.remove(); });
     $('shh-check-v').innerHTML = LOADING; $('shh-check-v').style.display = ''; $('shh-check-rows').innerHTML = ''; $('shh-check-more').textContent = ''; $('shh-check-n').textContent = '';
     $('shh-today-rows').innerHTML = '<div class="shh-trow">' + LOADING + '</div>';
+    $('shh-goals-rows').innerHTML = '<div class="shh-g">' + LOADING + '</div>'; $('shh-goals-n').textContent = '';
     /* invoices, chases, clients and the month close are hidden from a signed out visitor: without a sign in they read as not read, never as zero. */
     var none = Promise.resolve(null);
     var r = await Promise.all([
@@ -20753,12 +20920,14 @@ div.shh-trow{cursor:default}
       A ? rd('bb_month_close', '?period=eq.' + prev + '-01&select=client_id,smm_closed_at,coo_signed_at') : none,
       rd('bb_pending', '?status=eq.open&for_name=eq.SHIARA&select=id,item,asked_on&order=asked_on.asc,id.asc'),
       /* names only, read by anyone: clients carries a public read policy, so Last check names its client even before the sign in lands (gap 2, 8 Nov 2026) */
-      rd('clients', '?select=id,name&order=name')
+      rd('clients', '?select=id,name&order=name'),
+      readGoals(wk)                                      /* 10 goals filed for this week */
     ]);
     if(tok !== SH.tok) return;
     var steps = [
       function(){ paintMoney(r[0], r[1]); }, function(){ paintInvoices(r[0]); }, function(){ paintCheck(r[2], r[3], r[4] || r[9]); },
-      function(){ paintContracts(r[4], r[5]); }, function(){ paintToday(r[6], r[7], r[8], r[4]); }
+      function(){ paintContracts(r[4], r[5]); }, function(){ paintToday(r[6], r[7], r[8], r[4]); },
+      function(){ paintGoals(r[10], wk); }
     ];
     steps.forEach(function(f){ try{ f(); }catch(e){ console.error('shiara home', e); } });
   }
@@ -20843,6 +21012,19 @@ div.shh-trow{cursor:default}
     $('shh-today-open').addEventListener('click', function(){ showPage('myday'); });
     $('shh-send').addEventListener('click', function(){ sendTask({}); });
     $('shh-app-booster').addEventListener('click', function(){ if(typeof openAskBB === 'function') openAskBB(); });
+    $('shh-goals-rows').addEventListener('click', function(e){
+      var a = e.target.closest('[data-shh-gok]');
+      if(a){ decideGoal(a.getAttribute('data-shh-gok'), SH_GOALS.week, 'approve', null, a); return; }
+      var g = e.target.closest('[data-shh-gsg]');
+      if(g){ SH_GOALS.open = g.getAttribute('data-shh-gsg'); paintGoals(SH_GOALS.rows, SH_GOALS.week); var box = $('shh-g-t'); if(box) box.focus(); return; }
+      if(e.target.closest('[data-shh-gcancel]')){ SH_GOALS.open = ''; paintGoals(SH_GOALS.rows, SH_GOALS.week); return; }
+      var d = e.target.closest('[data-shh-send]');
+      if(d){
+        var t = $('shh-g-t'), words = t ? String(t.value || '').trim() : '';
+        if(words.length < 10){ say('Write the suggestion out. Ten characters or more, so the person knows what to change.'); if(t) t.focus(); return; }
+        decideGoal(d.getAttribute('data-shh-send'), SH_GOALS.week, 'suggest', words, d);
+      }
+    });
     $('shh-check-rows').addEventListener('click', function(e){
       var v = e.target.closest('[data-shh-video]'); if(v){ openVideo(Number(v.getAttribute('data-shh-video'))); return; }
       var t = e.target.closest('[data-shh-task]'); if(t){ var cid = Number(t.getAttribute('data-shh-task')); sendTask(isFinite(cid) && cid ? { client_id:cid, title:t.getAttribute('data-shh-title') } : {}); }
@@ -20867,7 +21049,7 @@ div.shh-trow{cursor:default}
   if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wire); else wire();
 
   /* pure checks for the console (no reads, no writes) */
-  window.BBSH = { state:function(){ return SH; }, reload:load, selfcheck:function(){
+  window.BBSH = { state:function(){ return SH; }, reload:load, goals:function(){ return SH_GOALS; }, reloadGoals:loadGoals, selfcheck:function(){
     var R = [], ok = function(n, p, d){ R.push({ name:'Shiara home: ' + n, pass:!!p, detail:d || '' }); };
     ok('LKR 1,234,567 reads LKR 1.2M', lkrShort(1234567) === 'LKR 1.2M', lkrShort(1234567));
     ok('LKR 45,000 reads LKR 45K', lkrShort(45000) === 'LKR 45K', lkrShort(45000));
@@ -20875,6 +21057,12 @@ div.shh-trow{cursor:default}
     var nav = navEl(), sh = isSh(), mine = !!$('nav-shhome');
     ok('her menu shows only for her', sh === mine, 'role ' + document.body.getAttribute('data-role') + ', Home item ' + (mine ? 'present' : 'absent'));
     ok('showPage is wrapped once', typeof showPage === 'function' && showPage.__shiara === true, '');
+    ok('the goals card exists', !!$('shh-goals') && !!$('shh-goals-rows'), '');
+    ok('an approval on the goals as they stand reads approved', goalsState({ shiara_ok:'2026-11-30T04:00:00Z', shiara_ok_fp:'a1', goals_fp:'a1' }).shiara === 'yes', '');
+    ok('a week rewritten after it was approved reads stale', goalsState({ shiara_ok:'2026-11-30T04:00:00Z', shiara_ok_fp:'a1', goals_fp:'b2' }).stale === true, '');
+    ok('a week nobody approved waits on both of them', goalsLine({ goals_fp:'a1' }) === 'Waiting on Thulaib and Shiara', goalsLine({ goals_fp:'a1' }));
+    ok('every press mints its own request id', uuid() !== uuid() && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(uuid()), uuid());
+    ok('the Monday of Sunday 29 Nov 2026 is 23 Nov', mondayOf('2026-11-29') === '2026-11-23', mondayOf('2026-11-29'));
     return R;
   } };
 })();
@@ -21033,6 +21221,7 @@ div.shh-trow{cursor:default}
   .thh-panel{padding:14px 16px}
   .thh-pi{grid-template-columns:1fr;gap:8px}
   .thh-acts .thh-btn{flex:1}
+  .thh-g-acts .thh-btn{flex:1}
   .thh-tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
   .thh-tiles>.thh-tile:last-child{grid-column:1/-1}
   .thh-tile{padding:13px 14px}
@@ -21049,6 +21238,26 @@ div.shh-trow{cursor:default}
   .thh-who{gap:8px;min-width:0}
   .thh-duties{grid-template-columns:1fr;gap:12px}
 }
+/* 5. week goals waiting. One row per person with goals filed for this Monday. */
+.thh-gl{display:flex;flex-direction:column}
+.thh-g{padding:13px 0;border-top:1px solid var(--border);min-width:0}
+.thh-gl>.thh-g:first-child{border-top:0}
+.thh-g>b{display:block;font-size:13.5px;font-weight:600;color:var(--text)}
+.thh-g-h{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;min-width:0}
+.thh-g-h b{font-size:13.5px;font-weight:600;color:var(--text)}
+.thh-g-h span{font-size:12px;color:var(--text-3)}
+.thh-g-goals{margin:8px 0 0;padding:0 0 0 18px;display:flex;flex-direction:column;gap:4px}
+.thh-g-goals li{font-size:13px;color:var(--text-2);line-height:1.45;overflow-wrap:anywhere}
+.thh-g-state{font-size:12.5px;color:var(--text-2);margin-top:8px;line-height:1.45}
+.thh-g-state.thh-g-stale{color:var(--red)}
+.thh-g-sugg{margin-top:9px;padding:9px 11px;border-radius:var(--r-sm);background:var(--surface-2);border:1px solid var(--border)}
+.thh-g-sugg b{display:block;font-size:12px;font-weight:600;color:var(--text-2)}
+.thh-g-sugg span{display:block;font-size:12.5px;color:var(--text);margin-top:3px;line-height:1.45;overflow-wrap:anywhere}
+.thh-g-acts{display:flex;gap:6px;margin-top:10px}
+.thh-g-box{margin-top:10px;display:flex;flex-direction:column;gap:8px}
+.thh-g-box textarea{width:100%;min-height:78px;padding:9px 11px;border-radius:var(--r-sm);border:1px solid var(--border-strong);background:var(--surface);color:var(--text);font-family:inherit;font-size:13px;line-height:1.45;resize:vertical}
+.thh-g-box textarea:focus-visible{outline:2px solid var(--th-ink);outline-offset:1px}
+.thh-g-note{font-size:12px;color:var(--text-3);line-height:1.45}
 @media(prefers-reduced-motion:reduce){.thh-tile,.thh-skel,.thh-fold svg,.thh-more-hd .thh-chev{transition:none;animation:none}}
 </style>
 <div id="page-thhome" class="page-section" style="display:none">
@@ -21064,6 +21273,15 @@ div.shh-trow{cursor:default}
       <div class="thh-ph"><h3 id="thh-push-t">Only you can clear these today</h3><span class="thh-n thh-num" id="thh-push-n"></span></div>
       <div class="thh-pis" id="thh-push-rows"></div>
       <div class="thh-since" id="thh-since"></div>
+    </section>
+
+    <!-- 5. WEEK GOALS WAITING. head_week_goals for this Monday. Approve the week or say what the
+         goal should be. Every press goes to head_week_goal_decide, never to the table. -->
+    <section class="thh-card thh-panel" id="thh-goals" aria-labelledby="thh-goals-t">
+      <div class="thh-ph"><h3 id="thh-goals-t"><span class="thh-ico thh-c-ink" data-thh-i="check"></span>Goals this week</h3><span class="thh-n thh-num" id="thh-goals-n"></span></div>
+      <div class="thh-calm">Approve the week as it stands or say what the goal should be. Only you and Shiara can.</div>
+      <div class="thh-gl" id="thh-goals-rows"></div>
+      <div class="thh-calm thh-num" id="thh-goals-wk"></div>
     </section>
 
     <!-- 2. GLANCE: five tiles, one row on a desk, 2+2+1 on a phone -->
@@ -21344,6 +21562,140 @@ div.shh-trow{cursor:default}
     }).join('');
   }
 
+  /* ── 5. WEEK GOALS WAITING. head_week_goals, the module in ~/bb-systems/head-week-goals.
+     His ask of 30 November 2026: "so me and shiara can give approval or suggestion on what should
+     be the goal for that person". Two presses live here, Approve and Suggest a goal.
+     BOTH GO THROUGH ONE FUNCTION IN THE DATABASE, head_week_goal_decide, which proves the caller
+     is Thulaib or Shiara from the Auth sign in and refuses everybody else. The page holds UPDATE
+     on five goal columns and on none of the approval ones, so a direct write here would be
+     refused with 42501 even if somebody wrote one. This card decides what is DRAWN. It never
+     decides what is allowed.
+     The sentences below match the four apps word for word so a head reading their own dashboard
+     and Thulaib reading this card never see two different verdicts on the same week. The original
+     is ~/bb-systems/head-week-goals/parts/CLAUDE-wiring.js; the Command Centre carries none of
+     that module's parts, so it is restated and not shared. ── */
+  var TH_GOALS = { week:'', rows:null, open:'' };   /* open: whose suggestion box is out, by name */
+
+  /* The shell's own toast. `toast` is inside another closure and has never been in scope here, so
+     a message sent to it was never seen: 30 Nov 2026, the goals card's refusals came back silent
+     in the click path and nothing reached the screen. fincToast is the one that is global. */
+  function say(msg){
+    try{ if(typeof fincToast === 'function'){ fincToast(msg); return; } }catch(e){}
+    try{ if(typeof sbWriteToast === 'function'){ sbWriteToast(msg); return; } }catch(e){}
+    try{ if(typeof toast === 'function') toast(msg); }catch(e){}
+  }
+  /* One id per press. A retry of the same press carries the same id, so the database writes one
+     decision; a second tap cannot start a second press because the buttons go dead while it flies. */
+  function uuid(){
+    try{ if(window.crypto && typeof crypto.randomUUID === 'function') return crypto.randomUUID(); }catch(e){}
+    var b = new Uint8Array(16), i;
+    try{ crypto.getRandomValues(b); }catch(e){ for(i = 0; i < 16; i++) b[i] = Math.floor(Math.random() * 256); }
+    b[6] = (b[6] & 15) | 64; b[8] = (b[8] & 63) | 128;
+    var h = [].map.call(b, function(x){ return (x + 256).toString(16).slice(1); }).join('');
+    return h.slice(0, 8) + '-' + h.slice(8, 12) + '-' + h.slice(12, 16) + '-' + h.slice(16, 20) + '-' + h.slice(20);
+  }
+  /* An approval records the fingerprint of the goals it approved. When the goals no longer match
+     it the week reads stale, not approved, because the goals on the screen are not the ones that
+     were read. A week approved before the fingerprints existed carries none and is taken at its
+     word: calling that one changed would be the page inventing a fact. */
+  function goalsState(row){
+    var now = (row && row.goals_fp) ? String(row.goals_fp) : '';
+    function one(ok, fp){ if(!ok) return 'waiting'; if(!now || !fp) return 'yes'; return String(fp) === now ? 'yes' : 'stale'; }
+    var t = one(row && row.thulaib_ok, row && row.thulaib_ok_fp);
+    var s = one(row && row.shiara_ok, row && row.shiara_ok_fp);
+    return { thulaib:t, shiara:s, both:t === 'yes' && s === 'yes', stale:t === 'stale' || s === 'stale' };
+  }
+  function goalsLine(row){
+    var st = goalsState(row), t = st.thulaib === 'yes', s = st.shiara === 'yes';
+    var line = (t && s) ? 'Approved by Thulaib and Shiara' : t ? 'Waiting on Shiara' : s ? 'Waiting on Thulaib' : 'Waiting on Thulaib and Shiara';
+    if(st.stale) line += '. The goals were rewritten after it was approved, so it needs approving again';
+    return line;
+  }
+  function goalText(g){ return (g && typeof g === 'object') ? String(g.text || g.goal || '') : String(g == null ? '' : g); }
+  function goalsWeek(){ return mondayOf(today()); }
+  function goalsSugg(r){
+    var body = (r && r.suggestion) ? String(r.suggestion).trim() : '';
+    if(!body) return '';
+    var by = cap1(r.suggestion_by || '') || 'An approver';
+    var on = r.suggestion_at ? ' on ' + dayShort(r.suggestion_at) : '';
+    return '<div class="thh-g-sugg"><b>' + esc('Suggestion from ' + by + on) + '</b><span>' + esc(body) + '</span></div>';
+  }
+  function goalsBox(p){
+    return '<div class="thh-g-box">'
+      + '<label class="thh-sr" for="thh-g-t">What should the goal be</label>'
+      + '<textarea id="thh-g-t" rows="3" maxlength="400" placeholder="' + esc('What should ' + cap1(p) + " do this week instead?") + '"></textarea>'
+      + '<div class="thh-g-note">Ten characters or more. The first 400 are kept. A suggestion takes back your own approval, so the week waits on you again.</div>'
+      + '<div class="thh-g-acts"><button type="button" class="thh-btn thh-btn-p" data-thh-send="' + esc(p) + '">Send suggestion</button>'
+      + '<button type="button" class="thh-btn" data-thh-gcancel="1">Cancel</button></div></div>';
+  }
+  function goalsRow(r){
+    var p = String(r.person || ''), st = goalsState(r), mine = st.thulaib;
+    var goals = (Array.isArray(r.goals) ? r.goals : []).slice(0, 3).map(function(g){ return '<li>' + esc(goalText(g)) + '</li>'; }).join('');
+    var acts = TH_GOALS.open === p ? goalsBox(p)
+      : '<div class="thh-g-acts">'
+        + (mine === 'yes' ? '' : '<button type="button" class="thh-btn thh-btn-p" data-thh-gok="' + esc(p) + '">Approve</button>')
+        + '<button type="button" class="thh-btn" data-thh-gsg="' + esc(p) + '">Suggest a goal</button></div>';
+    return '<div class="thh-g" data-thh-grow="' + esc(p) + '">'
+      + '<div class="thh-g-h"><b>' + esc(cap1(p)) + '</b><span>' + esc(r.goals_saved_at ? 'Filed ' + dayShort(r.goals_saved_at) : 'Filed earlier') + '</span></div>'
+      + '<ul class="thh-g-goals">' + goals + '</ul>'
+      + '<div class="thh-g-state' + (st.stale ? ' thh-g-stale' : '') + '">' + esc(goalsLine(r)) + '</div>'
+      + goalsSugg(r) + acts + '</div>';
+  }
+  function paintGoals(rows, week){
+    var el = $('thh-goals-rows'), n = $('thh-goals-n'), wk = $('thh-goals-wk');
+    TH_GOALS.week = week || TH_GOALS.week; TH_GOALS.rows = rows;
+    wk.textContent = TH_GOALS.week ? 'Week beginning ' + dayShort(TH_GOALS.week + 'T00:00:00+05:30') : '';
+    if(!rows){
+      n.textContent = '';
+      el.innerHTML = '<div class="thh-g"><b>Not read</b><div class="thh-g-note">This week\'s goals could not be read. Open Home again to try.</div></div>';
+      return;
+    }
+    var live = rows.filter(function(r){ return Array.isArray(r.goals) && r.goals.length; });
+    var waiting = live.filter(function(r){ return goalsState(r).thulaib !== 'yes'; });
+    n.textContent = waiting.length ? String(waiting.length) : '';
+    if(!live.length){
+      el.innerHTML = '<div class="thh-g"><b>No goals are filed for this week yet</b>'
+        + '<div class="thh-g-note">Each head files their week on their own dashboard. The week lands here for you to approve.</div></div>';
+      return;
+    }
+    el.innerHTML = live.map(goalsRow).join('');
+  }
+  async function readGoals(week){
+    return await rd('head_week_goals', '?select=person,week_start,goals,goals_saved_at,goals_fp,thulaib_ok,thulaib_ok_fp,'
+      + 'shiara_ok,shiara_ok_fp,suggestion,suggestion_by,suggestion_at&week_start=eq.' + week + '&goals_saved_at=not.is.null&order=person');
+  }
+  async function loadGoals(){
+    var w = goalsWeek();
+    paintGoals(await readGoals(w), w);
+  }
+  /* ONE CALL PER PRESS, and never a direct write to the table. The function always answers with
+     jsonb carrying a `why` a person can read, so the refusal is shown as it comes back rather
+     than as a Postgres code. */
+  async function decideGoal(person, week, action, body, btn){
+    var rid = uuid(), acts = btn ? btn.closest('.thh-g-acts') : null;
+    var buttons = acts ? [].slice.call(acts.querySelectorAll('button')) : (btn ? [btn] : []);
+    function dead(on){ buttons.forEach(function(b){ b.disabled = !!on; }); }
+    dead(true);
+    try{
+      var res = await fetch(SB_URL + '/rest/v1/rpc/head_week_goal_decide', { method:'POST',
+        headers:{ apikey:SB_KEY, Authorization:bbBearer(), 'Content-Type':'application/json' },
+        body:JSON.stringify({ p_app:null, p_token:null, p_person:person, p_week_start:week,
+          p_action:action, p_body:body || null, p_request_id:rid }) });
+      var out = null; try{ out = await res.json(); }catch(e){ out = null; }
+      /* the function always answers with a jsonb object. Anything else, an array or a plain
+         string, is not an answer from it, so it is never read as a yes. */
+      if(!res.ok || !out || typeof out !== 'object' || Array.isArray(out)){
+        var raw = JSON.stringify(out || '');
+        say(res.status === 401 || /42501|permission denied|sign in/i.test(raw) ? 'Sign in as CEO or COO to approve a week.' : 'Could not save just now. Nothing was changed.');
+        dead(false); return;
+      }
+      if(out.ok === false){ say(out.why || 'That was refused. Nothing was changed.'); dead(false); return; }
+      say(out.why || (action === 'suggest' ? 'Suggestion sent to ' + cap1(person) + '.' : 'Approved ' + cap1(person) + "'s week."));
+      TH_GOALS.open = '';
+      await loadGoals();
+    }catch(e){ say('Could not save just now. Nothing was changed.'); dead(false); }
+  }
+
   function paintSince(last, leads, answered){
     var s = $('thh-since');
     if(!last){ s.textContent = 'First look. Welcome.'; return; }
@@ -21460,12 +21812,12 @@ div.shh-trow{cursor:default}
       if(!r.ok){
         var t = await r.text();
         var msg = /42501|permission denied|sign in/i.test(t) || r.status === 401 ? 'Sign in as CEO or COO to answer a decision.' : 'Could not save just now. Nothing was changed.';
-        if(typeof toast === 'function') toast(msg);
+        say(msg);
         if(btn) btn.disabled = false; return;
       }
-      if(typeof toast === 'function') toast('Marked done.');
+      say('Marked done.');
       load();
-    }catch(e){ if(typeof toast === 'function') toast('Could not save just now. Nothing was changed.'); if(btn) btn.disabled = false; }
+    }catch(e){ say('Could not save just now. Nothing was changed.'); if(btn) btn.disabled = false; }
   }
 
   async function readInvoices(ym){
@@ -21479,7 +21831,7 @@ div.shh-trow{cursor:default}
   /* The decisions card and the Team table keep the height they had last time on this screen width while they read
      again, so the tiles and cards under them do not jump when the rows arrive. First ever look uses the usual height
      of three decisions and the team list. Heights only, no content, in localStorage.bb_th_heights. */
-  var TH_HOLD = { 'thh-push-rows':[560, 290], 'thh-team-body':[1100, 1000] };   /* [phone, desk] px, measured 9 Nov 2026 */
+  var TH_HOLD = { 'thh-push-rows':[560, 290], 'thh-goals-rows':[240, 150], 'thh-team-body':[1100, 1000] };   /* [phone, desk] px, measured 9 Nov 2026, goals 30 Nov 2026 */
   function holdMap(){ try{ return JSON.parse(lsGet('bb_th_heights') || '{}') || {}; }catch(e){ return {}; } }
   function holdOn(){
     var m = holdMap(), w = window.innerWidth;
@@ -21497,9 +21849,11 @@ div.shh-trow{cursor:default}
 
   async function load(){
     var tok = ++TH.tok, A = authed(), T = today(), ym = curYm(), last = lsGet('bb_th_last_seen');
+    var wk = mondayOf(T);
     paintHead(); paintDuties();
     ['thh-money', 'thh-sales', 'thh-clients', 'thh-mine', 'thh-hers'].forEach(function(id){ setTile(id, LOADING, '', ''); });
     $('thh-push-rows').innerHTML = '<div class="thh-pi">' + LOADING + '</div>'; $('thh-push-n').textContent = ''; $('thh-since').textContent = '';
+    $('thh-goals-rows').innerHTML = '<div class="thh-g">' + LOADING + '</div>'; $('thh-goals-n').textContent = '';
     $('thh-team-body').innerHTML = LOADING;
     holdOn();
     var lastOk = last && !isNaN(Date.parse(last));
@@ -21518,14 +21872,16 @@ div.shh-trow{cursor:default}
       rd('bb_pending', '?select=id&status=eq.open&for_name=ilike.thulaib'),                                                                /* 8 his backlog */
       rd('bb_pending', '?select=id&status=eq.open&for_name=ilike.shiara'),                                                                 /* 9 her decisions */
       rd('video_projects', '?select=id&current_stage=eq.coo_check&is_archived=eq.false'),                                                  /* 10 her last checks */
-      rd('bb_handoff_board', '?select=*&order=name')                                                                                       /* 11 team */
+      rd('bb_handoff_board', '?select=*&order=name'),                                                                                      /* 11 team */
+      readGoals(wk)                                                                                                                        /* 12 goals filed for this week */
     ]);
     if(tok !== TH.tok) return;
     var clients = r[7] ? (typeof countableClients === 'function' ? countableClients(r[7]) : r[7]) : null;
     var steps = [
       function(){ paintPush(r[0]); }, function(){ paintSince(lastOk ? last : null, r[1], r[2]); },
       function(){ paintMoney(r[3]); }, function(){ paintSales(r[4], r[5], r[6]); }, function(){ paintClients(clients); },
-      function(){ paintMine(r[8]); }, function(){ paintHers(r[9], r[10], r[3]); }, function(){ paintTeam(r[11]); }
+      function(){ paintMine(r[8]); }, function(){ paintHers(r[9], r[10], r[3]); }, function(){ paintTeam(r[11]); },
+      function(){ paintGoals(r[12], wk); }
     ];
     steps.forEach(function(f){ try{ f(); }catch(e){ console.error('thulaib home', e); } });
     holdOff();
@@ -21643,6 +21999,19 @@ div.shh-trow{cursor:default}
       var d = e.target.closest('[data-thh-done]'); if(d){ closeDecision(Number(d.getAttribute('data-thh-done')), d); return; }
       if(e.target.closest('[data-thh-decide]')) goDecisions();
     });
+    $('thh-goals-rows').addEventListener('click', function(e){
+      var a = e.target.closest('[data-thh-gok]');
+      if(a){ decideGoal(a.getAttribute('data-thh-gok'), TH_GOALS.week, 'approve', null, a); return; }
+      var g = e.target.closest('[data-thh-gsg]');
+      if(g){ TH_GOALS.open = g.getAttribute('data-thh-gsg'); paintGoals(TH_GOALS.rows, TH_GOALS.week); var box = $('thh-g-t'); if(box) box.focus(); return; }
+      if(e.target.closest('[data-thh-gcancel]')){ TH_GOALS.open = ''; paintGoals(TH_GOALS.rows, TH_GOALS.week); return; }
+      var d = e.target.closest('[data-thh-send]');
+      if(d){
+        var t = $('thh-g-t'), words = t ? String(t.value || '').trim() : '';
+        if(words.length < 10){ say('Write the suggestion out. Ten characters or more, so the person knows what to change.'); if(t) t.focus(); return; }
+        decideGoal(d.getAttribute('data-thh-send'), TH_GOALS.week, 'suggest', words, d);
+      }
+    });
     /* no per person list exists inside @@BBCC_THULAIB_VIEW@@, so a row opens Team */
     function openRow(e){ var tr = e.target.closest('[data-thh-member]'); if(tr) showPage('team'); }
     $('thh-team-body').addEventListener('click', openRow);
@@ -21663,7 +22032,7 @@ div.shh-trow{cursor:default}
   if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wire); else wire();
 
   /* pure checks for the console (no reads, no writes) */
-  window.BBTH = { state:function(){ return TH; }, reload:load, selfcheck:function(){
+  window.BBTH = { state:function(){ return TH; }, reload:load, goals:function(){ return TH_GOALS; }, reloadGoals:loadGoals, selfcheck:function(){
     var R = [], ok = function(n, p, d){ R.push({ name:'Thulaib home: ' + n, pass:!!p, detail:d || '' }); };
     ok('125,000 reads 125K', short(125000) === '125K', short(125000));
     ok('2,750,000 reads 2.75M', short(2750000) === '2.75M', short(2750000));
@@ -21671,6 +22040,11 @@ div.shh-trow{cursor:default}
     ok('the Monday of Sunday 8 Nov is 2 Nov', mondayOf('2026-11-08') === '2026-11-02', mondayOf('2026-11-08'));
     ok('a month start duty ticks once a month', cycleId('Month start', '2026-11-08') === '2026-11', cycleId('Month start', '2026-11-08'));
     ok('the page exists', !!$('page-thhome'), '');
+    ok('the goals card exists', !!$('thh-goals') && !!$('thh-goals-rows'), '');
+    ok('an approval on the goals as they stand reads approved', goalsState({ thulaib_ok:'2026-11-30T04:00:00Z', thulaib_ok_fp:'a1', goals_fp:'a1' }).thulaib === 'yes', '');
+    ok('a week rewritten after it was approved reads stale', goalsState({ thulaib_ok:'2026-11-30T04:00:00Z', thulaib_ok_fp:'a1', goals_fp:'b2' }).stale === true, '');
+    ok('a week nobody approved waits on both of them', goalsLine({ goals_fp:'a1' }) === 'Waiting on Thulaib and Shiara', goalsLine({ goals_fp:'a1' }));
+    ok('every press mints its own request id', uuid() !== uuid() && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(uuid()), uuid());
     var th = isTh(), nav = navEl(), mine = !!$('nav-thhome');
     var first = nav ? [].slice.call(nav.querySelectorAll('.nav-item')).filter(function(n){ return n.style.display !== 'none'; })[0] : null;
     if(th) ok('his menu is reordered, Home first', mine && first && first.id === 'nav-thhome' && !!$('nav-thdecide'), first ? first.id : 'no item');
