@@ -1,7 +1,7 @@
 # RECIPE: Thulaib Home (Command Centre, role th), the three Shiara Home gaps and the week goals card in both
 Kind: system
-Live: on main since 9 Nov 2026 on Thulaib's typed yes (bb_pending 1606), at https://businessboosterlk.github.io/bb-command-centre/. Thulaib Home is commit dc8b4b9, Shiara gaps 1 to 3 are b5945a6.
-Last verified: 2026-11-30, by HEAD GOALS APPROVAL (the Goals this week card in both Homes: 110 of 110 on home.check.mjs, 160 of 160 on the new goals.check.mjs, 210 of 210 on the click path). The card is pushed as `origin/claude/head-goals-approval-card`, cc8a295, cut from origin/main so it carries this card alone. It waits for Thulaib's typed yes to reach main.
+Live: on main since 9 Nov 2026 on Thulaib's typed yes (bb_pending 1606), at https://businessboosterlk.github.io/bb-command-centre/. Thulaib Home is commit dc8b4b9, Shiara gaps 1 to 3 are b5945a6. The week goals card in both Homes is cc8a295, live on main since 30 Nov 2026 on Thulaib's typed yes "Put it live" (bb_pending 2468).
+Last verified: 2026-11-30, by HEAD GOALS APPROVAL (the Goals this week card in both Homes: 110 of 110 on home.check.mjs, 160 of 160 on the new goals.check.mjs, 210 of 210 on the click path). The card went live the same evening: `claude/head-goals-approval-card` (cc8a295, cut from origin/main so it carried this card alone) was fast forwarded onto main as ff2a8f7 on his typed yes.
 Previous: 2026-11-09, by THULAIB SHIARA DASHBOARDS 2
 
 Checked by `python3 ~/bb-systems/qa/recipe-check.py <this folder>`. A fresh chat rebuilds from this file
@@ -105,7 +105,18 @@ What each showed on 9 Nov 2026:
 - The iOS Simulator look was not done in this sitting. The phone pictures come from a phone sized browser.
 
 ## 5. Deliver or deploy
-Went live on 9 Nov 2026 on Thulaib's typed yes (bb_pending 1606). A later change goes the same way, only on his yes, from the main checkout:
+Went live on 9 Nov 2026 on Thulaib's typed yes (bb_pending 1606), and the goals card on 30 Nov 2026 on his typed yes
+(bb_pending 2468). A later change goes the same way, only on his yes. When the checkout is dirty with another chat's
+work, as it was on 30 Nov, never check main out here: push the branch tip onto main instead, which only works if it
+is a fast forward, then bring the local ref along.
+```bash
+cd ~/bb-command-centre
+git fetch origin
+git merge-base --is-ancestor origin/main origin/<branch>   # must exit 0
+git push origin origin/<branch>:refs/heads/main
+git fetch origin main:main
+```
+From a clean checkout the old way still holds:
 ```bash
 cd ~/bb-command-centre
 git fetch origin
