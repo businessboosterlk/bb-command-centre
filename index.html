@@ -8562,7 +8562,26 @@ async function sbC(table,method='GET',body=null,query='?order=id.asc',prefer=nul
     return d;
   }catch(e){console.error(e);if(method!=='GET'&&table!=='error_log')sbWriteToast('Not saved: '+table+' could not be reached');return null;}
 }
-const SBget=(t,q)=>sbC(t,'GET',null,q||'?order=id.asc');
+/* THE 1,000 ROW CAP ON THE TASK BOOK (2 Dec 2026, L-TASKS-1000). Supabase hands back at most 1,000
+   rows a request and says nothing about the rest. `tasks` held 999 rows on 2 Dec and every read here
+   asked for all of them, oldest first or in no order at all, so the day row 1,001 was added the NEWEST
+   task would have gone missing from the Task Book with no error. A read of tasks that names no limit
+   now goes page by page until a short page comes back. Under 1,000 rows that is still one request. A
+   failed page returns null, never a short list passed off as the whole book. */
+async function ccTasksAll(query){
+  let q=query||'?select=*';
+  if(!/[?&]order=/.test(q))q+=(q.indexOf('?')>-1?'&':'?')+'order=id.asc';
+  const all=[];
+  for(let page=0;page<20;page++){
+    const part=await sbC('tasks','GET',null,q+'&limit=1000&offset='+(page*1000));
+    if(!Array.isArray(part))return null;
+    for(let i=0;i<part.length;i++)all.push(part[i]);
+    if(part.length<1000)return all;
+  }
+  console.error('ccTasksAll: tasks passed 20,000 rows, the read stopped there');
+  return all;
+}
+const SBget=(t,q)=>(t==='tasks'&&!/[?&](limit|offset)=/.test(q||''))?ccTasksAll(q):sbC(t,'GET',null,q||'?order=id.asc');
 /* ══ USAGE PAGE (18 Oct 2026). bbUsageHTML and bbUsageCats are bb-crew part U1, pasted unchanged but for the two names. ══ */
 // Command Centre Usage section (part U1, 18 Oct 2026): pure HTML from the usage snapshot. Built by the crew; checked by check.test.mjs.
 
@@ -12281,9 +12300,16 @@ function ccRefreshTaskViews(){
     busy=true;
     try{
       await bbAuthEnsure();
-      const r=await fetch(SB_URL+'/rest/v1/tasks?select=*&order=id.asc&limit=1000',{cache:'no-store',headers:{apikey:SB_KEY,Authorization:bbBearer()}});
-      if(!r.ok)return;
-      const rows=await r.json();if(!Array.isArray(rows))return;
+      /* page by page, the same rule as ccTasksAll (L-TASKS-1000): a single capped read here would
+         overwrite a full book with its first 1,000 rows every 30 seconds */
+      const rows=[];
+      for(let page=0;page<20;page++){
+        const r=await fetch(SB_URL+'/rest/v1/tasks?select=*&order=id.asc&limit=1000&offset='+(page*1000),{cache:'no-store',headers:{apikey:SB_KEY,Authorization:bbBearer()}});
+        if(!r.ok)return;
+        const part=await r.json();if(!Array.isArray(part))return;
+        for(let i=0;i<part.length;i++)rows.push(part[i]);
+        if(part.length<1000)break;
+      }
       const now=sig(rows);
       if(!last)last=sig(D.tasks&&D.tasks.length?D.tasks:TASKS);
       if(now===last)return;
