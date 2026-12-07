@@ -109,6 +109,16 @@ elif os.path.exists(node):
         bad = [l.strip() for l in r.stdout.splitlines() if l.startswith("FAIL")]
         problems.append(f"SCAN CARDS  {len(bad)} check(s) failed, first: {(bad or ['?'])[0][:140]} (L-CC-050)")
 
+# ---- 8. Sign-in screen (L-CC-051 to 053, 7 Dec 2026): cards centred, dim works, nothing opens over it ----------
+LOGIN = HTML.with_name("login.check.mjs")
+if not LOGIN.exists():
+    problems.append("SIGN-IN SCREEN  login.check.mjs is missing (L-CC-051)")
+elif os.path.exists(node):
+    r = subprocess.run([node, str(LOGIN), str(HTML)], capture_output=True, text=True)
+    if r.returncode:
+        bad = [l.strip() for l in r.stdout.splitlines() if l.startswith("FAIL")]
+        problems.append(f"SIGN-IN SCREEN  {len(bad)} check(s) failed, first: {(bad or ['?'])[0][:140]} (L-CC-051)")
+
 # ---- report -----------------------------------------------------------------
 problems = sorted(set(problems))
 if problems:

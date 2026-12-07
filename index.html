@@ -151,8 +151,12 @@ body:not([data-role="th"]):not([data-role="sh"]) .owners-only{display:none!impor
   /* THE MECHANISM. Depth does not come from the tilt, it comes from the card's
      children sitting on different Z planes, so one rotation moves them by
      different amounts and the eye reads parallax. Tilt alone looks like a
-     rotating photograph. Measured from the reference: perspective 1000px. */
-  perspective:1000px;
+     rotating photograph. Measured from the reference: perspective 1000px.
+     L-CC-051, 7 Dec 2026: the perspective is NOT set here any more. Set on the
+     row it gave all three cards ONE vanishing point at the row's centre, so the
+     raised disc and enter row slid 14px outward on the two outer cards while
+     the name stayed put. The tilt script now writes perspective(1000px) into
+     each card's own transform, so every card has its own centre. */
 }
 .login-card{
   background:var(--surface);
@@ -169,7 +173,8 @@ body:not([data-role="th"]):not([data-role="sh"]) .owners-only{display:none!impor
      transition on transform would fight it and smear the tracking. Name the
      properties that may animate and leave transform to the script. */
   transition:transform 120ms cubic-bezier(.22,.61,.36,1),
-             border-color .3s ease, box-shadow .5s ease, background .3s ease;
+             border-color .3s ease, box-shadow .5s ease, background .3s ease,
+             opacity .3s ease;
   text-align:center;
   display:flex;flex-direction:column;
   align-items:center;gap:14px;
@@ -180,10 +185,19 @@ body:not([data-role="th"]):not([data-role="sh"]) .owners-only{display:none!impor
 /* THE THREE PLANES. Reference used 50 / 40 / 80. Same spread, mapped onto BB's
    card: the disc stands furthest forward, the label sits just off the surface,
    and the enter row floats highest so it separates as the card turns. */
-.login-card .login-av{transform:translateZ(50px)}
+/* L-CC-051, 7 Dec 2026: the planes are raised ONLY while the card is being
+   turned (.tilt, set by the tilt script). Raised at rest they were drawn 5%
+   larger on any card the pointer had crossed and flat on any it had not, so
+   three cards that should match did not: 67.4px discs beside a 64px one. At
+   rest every card is flat, the same size and centred. */
+.login-card .login-av,
 .login-card .login-person-name,
-.login-card .login-role-lbl{transform:translateZ(26px)}
-.login-card .login-enter{transform:translateZ(60px)}
+.login-card .login-role-lbl,
+.login-card .login-enter{transition:transform .32s cubic-bezier(.22,.61,.36,1)}
+.login-cards .login-card.tilt .login-av{transform:translateZ(50px) scale(1.06)}
+.login-cards .login-card.tilt .login-person-name,
+.login-cards .login-card.tilt .login-role-lbl{transform:translateZ(26px)}
+.login-cards .login-card.tilt .login-enter{transform:translateZ(60px)}
 
 /* THE DEMO CARD'S IDENTITY, OWNED IN ONE PLACE.
    Its colours were three inline styles on three children, and its border was a
@@ -203,21 +217,24 @@ body:not([data-role="th"]):not([data-role="sh"]) .owners-only{display:none!impor
   border-color:rgba(255,107,43,.45);
   box-shadow:0 0 50px -12px rgba(255,107,43,.28);
 }
-.login-card:hover .login-av{transform:translateZ(50px) scale(1.06)}
 
 /* ENTRANCE. The reference springs each card in at stiffness 100 / damping 20,
    which is exactly critically damped, so it settles with NO bounce. An
    overshooting ease here would be a louder copy, not a truer one. */
+/* L-CC-051, 7 Dec 2026: fill BACKWARDS, never forwards. `forwards` kept the last
+   frame (opacity 1, transform none) on the card for ever, and an animation
+   outranks a class, so .dimmed never dimmed and the chosen card never lifted.
+   Backwards hides the card through its delay and lets go when it has played.
+   No `to` frame for the same reason: it lands on whatever the card's own
+   classes say. */
 .login-card{
-  opacity:0;
-  animation:bbCardIn .55s cubic-bezier(.16,1,.3,1) forwards;
+  animation:bbCardIn .55s cubic-bezier(.16,1,.3,1) backwards;
 }
 .login-card:nth-child(1){animation-delay:.10s}
 .login-card:nth-child(2){animation-delay:.25s}   /* 150ms stagger, measured */
 .login-card:nth-child(3){animation-delay:.40s}
 @keyframes bbCardIn{
   from{opacity:0;transform:translateY(50px) scale(.8)}
-  to  {opacity:1;transform:none}
 }
 
 /* A FINGER HAS NO CURSOR. The reference's own code switches its spotlight off
@@ -902,6 +919,16 @@ body[data-role="demo"] #finance-demo-overlay{display:flex!important}
   box-shadow:0 0 0 2px rgba(236,72,153,0.25);
 }
 .login-card.dimmed{opacity:0.4;transform:none}
+.login-card.dimmed:hover,.login-card.dimmed:focus-visible{opacity:1}   /* a card you point at is on offer again */
+.login-card:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+/* L-CC-052, 7 Dec 2026: Chrome paints a field it filled itself pale blue with
+   dark type, whatever the page's colours, which put a white box on the dark
+   sign-in screen. A background cannot override it; an inset shadow can. */
+#pw-input:-webkit-autofill,#pw-input:-webkit-autofill:hover,#pw-input:-webkit-autofill:focus{
+  -webkit-text-fill-color:var(--text);caret-color:var(--text);
+  -webkit-box-shadow:0 0 0 1000px var(--surface) inset;box-shadow:0 0 0 1000px var(--surface) inset;
+  transition:background-color 99999s ease-out 0s;
+}
 @keyframes shake{
   0%,100%{transform:translateX(0)}
   20%{transform:translateX(-8px)}
@@ -1796,7 +1823,7 @@ window.__ST_LOG=[];
   <div class="login-sub-tag">Command Centre</div>
   <div class="login-heading">Who's logging in today?</div>
   <div class="login-cards">
-    <div class="login-card th" id="card-th" onclick="selectCard('th')">
+    <div class="login-card th" id="card-th" role="button" tabindex="0" onclick="selectCard('th')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();selectCard('th')}">
       <div class="login-av th">TH</div>
       <div>
         <div class="login-person-name">THULAIB</div>
@@ -1807,7 +1834,7 @@ window.__ST_LOG=[];
         Enter Dashboard
       </div>
     </div>
-    <div class="login-card sh" id="card-sh" onclick="selectCard('sh')">
+    <div class="login-card sh" id="card-sh" role="button" tabindex="0" onclick="selectCard('sh')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();selectCard('sh')}">
       <div class="login-av sh">SH</div>
       <div>
         <div class="login-person-name">SHIARA</div>
@@ -1818,7 +1845,7 @@ window.__ST_LOG=[];
         Enter Dashboard
       </div>
     </div>
-    <div class="login-card demo" id="card-demo" onclick="selectCard('demo')">
+    <div class="login-card demo" id="card-demo" role="button" tabindex="0" onclick="selectCard('demo')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();selectCard('demo')}">
       <div class="login-av demo">BB</div>
       <div>
         <div class="login-person-name">DEMO</div>
@@ -18683,7 +18710,11 @@ if('serviceWorker' in navigator){
             /* 2026-10-07, Thulaib: no pop-up for him or Shiara. The console's Today line already names overdue tasks.
                Still opens by hand from the command bar (Daily Check-In). */
             var _r = document.body.getAttribute('data-role');
-            if (_r !== 'th' && _r !== 'sh' && shouldShowCheckin()) openCheckin();
+            /* L-CC-053, 7 Dec 2026: `_r` is null on the sign-in screen, and null is
+               neither 'th' nor 'sh', so this opened the check-in OVER the sign-in
+               screen for anyone not signed in and covered the password button.
+               A pop-up about tasks needs somebody signed in to read it. */
+            if (_r && _r !== 'th' && _r !== 'sh' && shouldShowCheckin()) openCheckin();
           }, 4000);
         }, 1200);
       }
@@ -23092,19 +23123,27 @@ function tsOpenHead(pid) {
 
   const MAX=15;                   // degrees, measured
   document.querySelectorAll('.login-card').forEach(el=>{
+    let home=null;
     el.addEventListener('pointermove',e=>{
-      /* the entrance animation writes transform too. By the time someone is
-         pointing at the card the entrance is over, so take the wheel. */
-      if(el.style.animation!=='none'){ el.style.animation='none'; el.style.opacity='1'; }
+      /* L-CC-051, 7 Dec 2026: this used to write opacity:1 and animation:none
+         on the card for good. An inline style outranks a class, so a card the
+         pointer had crossed could never dim again. The entrance lets go by
+         itself now (fill backwards), so nothing is written here but the turn. */
+      clearTimeout(home);
+      el.classList.add('tilt');
       const r=el.getBoundingClientRect();
       const px=(e.clientX-r.left)/r.width  - 0.5;
       const py=(e.clientY-r.top )/r.height - 0.5;
       el.style.transitionDuration='120ms';                 // tracks with a slight lag
-      el.style.transform='rotateX('+(-py*MAX*2).toFixed(2)+'deg) rotateY('+(px*MAX*2).toFixed(2)+'deg)';
+      el.style.transform='perspective(1000px) rotateX('+(-py*MAX*2).toFixed(2)+'deg) rotateY('+(px*MAX*2).toFixed(2)+'deg)';
     });
     el.addEventListener('pointerleave',()=>{
+      el.classList.remove('tilt');
       el.style.transitionDuration='320ms';                 // the measured settle
-      el.style.transform='rotateX(0deg) rotateY(0deg)';
+      el.style.transform='perspective(1000px) rotateX(0deg) rotateY(0deg)';
+      /* then hand the card back to its classes, so the chosen card's lift and
+         the dimmed cards' rest state are the stylesheet's to draw */
+      home=setTimeout(()=>{ el.style.transform=''; el.style.transitionDuration=''; },340);
     });
   });
 })();
