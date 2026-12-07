@@ -1,5 +1,5 @@
 Reconstructed from the folder on 10 Nov 2026, not written at build time
-Last verified: 2026-11-30, HEAD GOALS APPROVAL (the week goals card in both role Homes). Before that 2026-11-10, housekeeping chat (reconstructed, not rebuilt).
+Last verified: 2026-12-07, CC SCAN CARDS FIX (the founders' scan cards say Could not read on a refused read, L-CC-050). Before that 2026-11-30, HEAD GOALS APPROVAL (the week goals card in both role Homes). Before that 2026-11-10, housekeeping chat (reconstructed, not rebuilt).
 
 # RECIPE: BB Command Centre (the whole system, root of the repo)
 Kind: system
@@ -43,7 +43,7 @@ python3 qa-check.py
 python3 -m http.server 4400 --bind 127.0.0.1
 # then open http://127.0.0.1:4400/index.html?selftest after signing in. Or run runSelfTest() in the console
 ```
-`qa-check.py` must exit 0 (it also runs `node --check` on every inline script). LANDMINES.md says the self test runs 62 checks. For
+`qa-check.py` must exit 0 (it also runs `node --check` on every inline script and, since 7 Dec 2026, `node scan-cards.check.mjs`, 16 checks on the scan cards). LANDMINES.md says the self test runs 62 checks. For
 the Thulaib Home and Send a task checks, follow `home/RECIPE.md` and `handoff/RECIPE.md`.
 
 ## 5. Deliver or deploy
@@ -62,6 +62,7 @@ Only on Thulaib's yes (MASTER-PROMPT.md: any deploy to live is a stop and ask). 
 - Never loosen the crm_ tables | why: they are the client product tenant wall | held by: LANDMINES.md#crm_
 - A block inside index.html says things through `fincToast`, never through `toast` | why: `toast` is written inside another closure, so `typeof toast === 'function'` is false in both role Home blocks and every message was silently dropped for three weeks | held by: LANDMINES.md#silent toast
 - A page write that must be refused for most people is refused by Postgres, never by the page | why: the role in sessionStorage decides what is DRAWN and must never decide what is ALLOWED. The week goals card holds UPDATE on the five goal columns and on none of the approval ones, so an approval sent as the anon key comes back refused and the card shows the words the database sent | held by: home/goals.check.mjs#a refusal reaches the screen
+- A reader never answers an empty list for a refused read: it renews the sign-in first, retries once on 401 and answers null, and the screen says Could not read | why: with a sign-in over an hour old all eleven founders' scan cards said Clear while the database refused 28 reads on 4 Dec | held by: scan-cards.check.mjs#refused read: every card says Could not read
 - Run qa-check.py before any bulk find and replace reaches a browser | why: a font name swap broke a whole inline script and left every page blank (L-CC-034) | held by: qa-check.py#node --check
 
 ## 7. Cast a copy

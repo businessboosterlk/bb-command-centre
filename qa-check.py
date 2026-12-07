@@ -99,6 +99,16 @@ for name, source in (("engine.js", pathlib.Path.home() / "bb-consultancy/murali/
     elif source.exists() and copy.read_bytes() != source.read_bytes():
         problems.append(f"TEAM SCORE  team-score/{name} differs from {source}; copy it again, never edit the copy")
 
+# ---- 7. Scan cards (L-CC-050, 7 Dec 2026): a refused read is never drawn as "Clear" -----------------------------
+SCAN = HTML.with_name("scan-cards.check.mjs")
+if not SCAN.exists():
+    problems.append("SCAN CARDS  scan-cards.check.mjs is missing (L-CC-050)")
+elif os.path.exists(node):
+    r = subprocess.run([node, str(SCAN), str(HTML)], capture_output=True, text=True)
+    if r.returncode:
+        bad = [l.strip() for l in r.stdout.splitlines() if l.startswith("FAIL")]
+        problems.append(f"SCAN CARDS  {len(bad)} check(s) failed, first: {(bad or ['?'])[0][:140]} (L-CC-050)")
+
 # ---- report -----------------------------------------------------------------
 problems = sorted(set(problems))
 if problems:

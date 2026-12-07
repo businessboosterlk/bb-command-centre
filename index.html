@@ -18009,13 +18009,34 @@ if('serviceWorker' in navigator){
     if (typeof DEMO_MODE !== 'undefined' && DEMO_MODE) return false;
     return typeof ROLE !== 'undefined' && (ROLE === 'th' || ROLE === 'sh');
   }
+  /* L-CC-050, 7 Dec 2026. A READ THAT WAS REFUSED IS NOT AN EMPTY LIST.
+     This reader used to send bbBearer() without renewing the sign-in and turned
+     every refusal into []. After an hour the token was stale, all the reads came
+     back 401 and every card said "Clear" (28 refused reads on Fri 4 Dec).
+     Now it renews first and retries once on 401, the same as tsGet and SB, and a
+     refused or failed read answers null. null means "could not read", never 0.
+     One renewal is shared by the whole sweep, so fourteen reads do not send the
+     same refresh token fourteen times. */
+  var READ_FAIL = 'unread';
+  var _renewing = null;
+  function sbRenew(){
+    if (typeof bbAuthEnsure !== 'function') return Promise.resolve();
+    if (!_renewing) _renewing = Promise.resolve().then(bbAuthEnsure).catch(function(){}).then(function(){ _renewing = null; });
+    return _renewing;
+  }
   function sbGet(table, qs) {
     if (!agentsAllowed()) return Promise.resolve([]);
-    var auth = (typeof bbBearer === 'function') ? bbBearer() : 'Bearer ' + AK;
-    return fetch(SB_URL + '/rest/v1/' + table + '?' + qs, {
-      headers: { 'apikey': AK, 'Authorization': auth, 'Accept': 'application/json' }
-    }).then(function(r){ return r.ok ? r.json() : []; }).catch(function(){ return []; });
+    var url = SB_URL + '/rest/v1/' + table + '?' + qs;
+    function ask(){
+      var auth = (typeof bbBearer === 'function') ? bbBearer() : 'Bearer ' + AK;
+      return fetch(url, { headers: { 'apikey': AK, 'Authorization': auth, 'Accept': 'application/json' } });
+    }
+    return sbRenew().then(ask).then(function(r){
+      if (r.status === 401 && typeof AUTH_ROLE !== 'undefined' && AUTH_ROLE) return sbRenew().then(ask);
+      return r;
+    }).then(function(r){ return r.ok ? r.json() : null; }).catch(function(){ return null; });
   }
+  function unread(){ for (var i = 0; i < arguments.length; i++) if (arguments[i] === null || arguments[i] === undefined) return true; return false; }
   /* Collapse/expand the 11-card grid. Default collapsed: the attention panel
      above already ranks the same facts and caps at 7, and eleven cards showing
      141 issues is the same as showing none. The roll-up keeps the total visible
@@ -18044,14 +18065,18 @@ if('serviceWorker' in navigator){
 
   function rollUp(){
     var sub=document.getElementById('bba3-subtitle'); if(!sub) return;
-    var tot=0, live=0;
+    var tot=0, live=0, bad=0;
     AGENTS.forEach(function(a){
       var st=STATE[a.key]||{}; var n=Number(st.count)||0;
+      if(st.count===READ_FAIL) bad++;
       if(n>0){ tot+=n; live++; }
     });
+    /* L-CC-050: the grid is shut by default, so this line is what a founder sees.
+       It never says "all clear" while a check could not read. */
+    var fail = bad ? '<b style="color:var(--amber)">'+bad+' check'+(bad===1?'':'s')+' could not read</b>' : '';
     sub.innerHTML = tot
-      ? 'Live monitoring \u00b7 <b style="color:var(--amber)">'+tot+' signal'+(tot===1?'':'s')+'</b> across '+live+' checks'
-      : 'Live monitoring \u00b7 all clear';
+      ? 'Live monitoring \u00b7 <b style="color:var(--amber)">'+tot+' signal'+(tot===1?'':'s')+'</b> across '+live+' checks'+(bad?' \u00b7 '+fail:'')
+      : (bad ? 'Live monitoring \u00b7 '+fail : 'Live monitoring \u00b7 all clear');
   }
   function ts() { return new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}); }
   function daysAgo(iso) { return Math.floor((Date.now()-new Date(iso).getTime())/86400000); }
@@ -18284,10 +18309,12 @@ if('serviceWorker' in navigator){
     var val  = document.getElementById('bba3-val-'+key);
     var tsel = document.getElementById('bba3-ts-'+key);
     if (!card || !val) return;
-    card.setAttribute('data-level', count === null ? 'idle' : level);
+    card.setAttribute('data-level', (count === null || count === READ_FAIL) ? 'idle' : level);
     if (count === null) {
       val.innerHTML = '<span style="color:#6366f1;font-size:11px;font-weight:600;">Scanning…</span>';
       if (tsel) tsel.textContent = '';
+    } else if (count === READ_FAIL) {
+      val.textContent = 'Could not read';   // L-CC-050: never "Clear" on a refused read
     } else if (count === 0) {
       val.textContent = '✓ Clear';
     } else {
@@ -18329,11 +18356,13 @@ if('serviceWorker' in navigator){
 
     title.textContent = a.label;
     accent.style.background = colors[s.level] || colors.idle;
-    count.textContent = s.items.length ? s.items.length + ' item' + (s.items.length !== 1 ? 's' : '') + ' found' : (s.count === 0 ? 'All clear' : 'Scanning…');
+    count.textContent = s.items.length ? s.items.length + ' item' + (s.items.length !== 1 ? 's' : '') + ' found' : (s.count === 0 ? 'All clear' : s.count === READ_FAIL ? 'Could not read' : 'Scanning…');
 
     if (!s.items.length) {
       body.innerHTML = s.count === 0
         ? '<div class="bba3-empty"><span class="bba3-empty-icon">✅</span>All clear: no issues found.</div>'
+        : s.count === READ_FAIL
+        ? '<div class="bba3-empty"><span class="bba3-empty-icon">⚠️</span>Could not read this check. Sign in again, then press Run.</div>'
         : '<div class="bba3-empty"><span class="bba3-empty-icon">⚡</span>Running scan…</div>';
     } else {
       body.innerHTML = s.items.map(function(item){ return '<div class="bba3-item">'+item+'</div>'; }).join('');
@@ -18389,6 +18418,11 @@ if('serviceWorker' in navigator){
       sbGet('clients', 'select=id,name,health&order=name'),
       sbGet('tasks', 'done=eq.false&due=lte.'+today+'&select=id,title,due,priority,client_id,assign&order=due.asc&limit=120')
     ]).then(function(results){
+      /* L-CC-050: a refused read is not "all caught up" */
+      if (unread(results[0], results[1])) {
+        body.innerHTML = '<div class="bba3-empty"><span class="bba3-empty-icon">⚠️</span>Could not read the tasks. Sign in again, then open this again.</div>';
+        return;
+      }
       var clients = results[0] || [];
       var tasks   = results[1] || [];
       _checkinTasks = tasks;
@@ -18496,12 +18530,14 @@ if('serviceWorker' in navigator){
 
     /* client health */
     sbGet('clients','health=neq.green&select=name,health&order=health').then(function(rows){
+      if (unread(rows)) { setCard('client-health', READ_FAIL); return; }
       setCard('client-health',(rows||[]).length,(rows||[]).length?'red':'green',
         (rows||[]).map(function(r){ return (r.health==='red'?'🔴':'🟡')+' <strong>'+r.name+'</strong>: health: <strong>'+r.health+'</strong>'; }));
     });
 
     /* revenue / invoices */
     sbGet('invoices','status=neq.paid&due_date=lte.'+today+'&select=client_name,amount,due_date,status').then(function(rows){
+      if (unread(rows)) { setCard('revenue', READ_FAIL); setCard('invoice-due', READ_FAIL); return; }
       var items = (rows||[]).map(function(r){
         var d = Math.floor((Date.now()-new Date(r.due_date).getTime())/86400000);
         return '💸 <strong>'+(r.client_name||'Unknown')+'</strong>: LKR '+(r.amount||0).toLocaleString()+': overdue <strong>'+d+' day'+(d!==1?'s':'')+'</strong>';
@@ -18512,6 +18548,7 @@ if('serviceWorker' in navigator){
 
     /* overdue tasks / team */
     sbGet('tasks','done=eq.false&due=lte.'+today+'&select=title,assign,due,priority,client_id').then(function(rows){
+      if (unread(rows)) { setCard('team', READ_FAIL); return; }
       setCard('team',(rows||[]).length,(rows||[]).length?'amber':'green',
         (rows||[]).map(function(r){
           var p = r.priority==='high'?'🔴':r.priority==='medium'?'🟡':'⚪';
@@ -18521,6 +18558,7 @@ if('serviceWorker' in navigator){
 
     /* content behind schedule */
     sbGet('content_plans','posted=eq.false&month=eq.'+m+'&year=eq.'+y+'&scheduled_date=lte.'+today+'&select=title,scheduled_date').then(function(rows){
+      if (unread(rows)) { setCard('content', READ_FAIL); return; }
       setCard('content',(rows||[]).length,(rows||[]).length?'amber':'green',
         (rows||[]).map(function(r){ return '📅 <strong>'+(r.title||'Untitled')+'</strong>: was due <em>'+r.scheduled_date+'</em>'; }));
     });
@@ -18531,6 +18569,7 @@ if('serviceWorker' in navigator){
       sbGet('tasks','done=eq.false&due=lte.'+today+'&select=id'),
       sbGet('invoices','status=neq.paid&due_date=lte.'+today+'&select=id,amount')
     ]).then(function(res){
+      if (unread(res[0], res[1], res[2])) { setCard('ceo-brief', READ_FAIL); return; }
       var clients = res[0]||[], tasks = res[1]||[], invs = res[2]||[];
       var red = clients.filter(function(c){ return c.health==='red'; }).length;
       var amt = invs.reduce(function(s,i){ return s+(i.amount||0); },0);
@@ -18543,12 +18582,14 @@ if('serviceWorker' in navigator){
 
     /* onboarding */
     sbGet('clients','plan_ready=eq.false&month=lte.3&select=name,month,assigned_smm').then(function(rows){
+      if (unread(rows)) { setCard('onboarding', READ_FAIL); return; }
       setCard('onboarding',(rows||[]).length,(rows||[]).length?'amber':'green',
         (rows||[]).map(function(r){ return '⚠️ <strong>'+r.name+'</strong>: Month '+(r.month||1)+(r.assigned_smm?' · SMM: '+r.assigned_smm:''); }));
     });
 
     /* anomaly */
     sbGet('error_log','order=occurred_at.desc&limit=10&select=message,page_name,occurred_at').then(function(rows){
+      if (unread(rows)) { setCard('anomaly', READ_FAIL); return; }
       setCard('anomaly',(rows||[]).length,(rows||[]).length?'red':'green',
         (rows||[]).map(function(r){
           var when = r.occurred_at ? new Date(r.occurred_at).toLocaleDateString() : '';
@@ -18558,6 +18599,7 @@ if('serviceWorker' in navigator){
 
     /* upcoming shoots */
     sbGet('smm_shoots','shoot_date=gte.'+today+'&order=shoot_date.asc&limit=10&select=title,shoot_date,status').then(function(rows){
+      if (unread(rows)) { setCard('shoot', READ_FAIL); return; }
       setCard('shoot',(rows||[]).length,rows&&rows.length?'amber':'green',
         (rows||[]).map(function(r){
           var d = daysUntil(r.shoot_date);
@@ -18567,6 +18609,7 @@ if('serviceWorker' in navigator){
 
     /* lead stale */
     sbGet('pipeline','archived_at=is.null&stage=neq.closed_won&stage=neq.closed_lost&select=name,stage,last_contact_at&order=last_contact_at.asc.nullsfirst&limit=50').then(function(rows){
+      if (unread(rows)) { setCard('lead-stale', READ_FAIL); return; }
       var cutoff = Date.now()-7*86400000;
       var stale  = (rows||[]).filter(function(r){ return !r.last_contact_at || new Date(r.last_contact_at).getTime()<cutoff; });
       setCard('lead-stale',stale.length,stale.length?'amber':'green',
@@ -18581,6 +18624,7 @@ if('serviceWorker' in navigator){
       sbGet('clients','select=id,name,assigned_smm&order=name'),
       sbGet('tasks','created_at=gte.'+fourteenAgo+'T00:00:00&select=client_id')
     ]).then(function(res){
+      if (unread(res[0], res[1])) { setCard('no-checkin', READ_FAIL); return; }
       var clients = res[0]||[];
       var active  = new Set((res[1]||[]).map(function(t){ return String(t.client_id); }));
       var none    = clients.filter(function(c){ return !active.has(String(c.id)); });
