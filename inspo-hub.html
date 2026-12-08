@@ -65,6 +65,7 @@ input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none;appeara
 .lbl{display:block;font-size:13px;font-weight:600;color:var(--text2);margin:16px 0 6px}
 .help{font-size:13px;color:var(--text3);margin-top:6px}
 .err{font-size:14px;line-height:1.45;color:var(--bad);margin-top:12px}
+input[aria-invalid="true"],textarea[aria-invalid="true"]{border-color:var(--bad)}
 .actions .err{grid-column:1/-1;margin:0 0 4px}
 .actions .err .actions{margin-top:12px}
 .steps{margin:10px 0 0 20px;display:grid;gap:10px;font-size:15px;line-height:1.45;color:var(--text2)}
@@ -98,7 +99,10 @@ input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none;appeara
 #app.feedmode{padding-bottom:calc(var(--bar) + var(--sab));overflow:hidden}
 @media(min-width:1024px){#app.feedmode{padding-bottom:0}}
 .top{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;margin-bottom:8px}
-.top h1{font-size:20px;font-weight:700;letter-spacing:-.01em}
+.top h1{font-size:20px;font-weight:700;letter-spacing:-.01em;line-height:1.2;flex:1;min-width:0;overflow-wrap:anywhere}
+/* The way back from a client shelf on a phone. The same ring as the account button, a full 44px target. */
+.backbtn{flex:none;width:44px;height:44px;border:1px solid var(--line);border-radius:50%;display:grid;place-items:center;color:var(--text)}
+.backbtn svg{width:20px;height:20px}
 .who{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:999px;font-size:14px;font-weight:600}
 .who svg{width:16px;height:16px;color:var(--text3)}
 .bar{position:fixed;left:0;right:0;bottom:0;padding-bottom:var(--sab);background:rgba(11,11,12,.85);-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);z-index:20}
@@ -265,8 +269,12 @@ pre.plan{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.5 ui-monospace,
   .stats3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
   .cols2{display:grid;grid-template-columns:1.15fr 1fr;gap:28px;align-items:start}
   .ideas{grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:18px}
-  .idea{transition:border-color .15s,transform .15s}
+  /* Cards in one row share a height. The words start at the top of the card, never floated in the middle of it. */
+  .idea{transition:border-color .15s,transform .15s;display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch}
   .idea:hover{border-color:var(--line2);transform:translateY(-2px)}
+  /* At a desk a card with no picture says so on one slim line, not in an empty block. */
+  .nopic{min-height:0;flex-direction:row;flex-wrap:wrap;align-items:baseline;justify-content:flex-start;gap:2px 10px;padding-top:10px;padding-bottom:10px}
+  .nopic .p{font-size:14px;letter-spacing:0}
   .row:hover{background:var(--surface2)}
   div.row:hover{background:none}
   .board{grid-auto-columns:1fr;margin:14px 0 0;padding:0;overflow:visible}
@@ -452,6 +460,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline:none}
 
 <div id="app" hidden><div class="inner">
   <div class="top">
+    <button class="backbtn phone-only" id="back-btn" data-act="back" aria-label="Back" hidden><i data-ic="chevron-left" data-sw="2"></i></button>
     <h1 id="view-title">Inspo Hub</h1>
     <button class="who phone-only" id="who-btn" data-act="account"><span id="who-name"></span><i data-ic="chevron-down" data-sw="2"></i></button>
   </div>
@@ -472,7 +481,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline:none}
 <script>
 'use strict';
 /*@@ICONS lucide-static 1.47.0, written by scripts/build-icons.mjs. Never edit by hand.*/
-const ICON={"smartphone":"<rect width=\"14\" height=\"20\" x=\"5\" y=\"2\" rx=\"2\" ry=\"2\"/><path d=\"M12 18h.01\"/>","house":"<path d=\"M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8\"/><path d=\"M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\"/>","layout-dashboard":"<rect width=\"7\" height=\"9\" x=\"3\" y=\"3\" rx=\"1\"/><rect width=\"7\" height=\"5\" x=\"14\" y=\"3\" rx=\"1\"/><rect width=\"7\" height=\"9\" x=\"14\" y=\"12\" rx=\"1\"/><rect width=\"7\" height=\"5\" x=\"3\" y=\"16\" rx=\"1\"/>","check":"<path d=\"M20 6 9 17l-5-5\"/>","plus":"<path d=\"M5 12h14\"/><path d=\"M12 5v14\"/>","chevron-down":"<path d=\"m6 9 6 6 6-6\"/>","chevron-right":"<path d=\"m9 18 6-6-6-6\"/>","sliders-horizontal":"<path d=\"M10 5H3\"/><path d=\"M12 19H3\"/><path d=\"M14 3v4\"/><path d=\"M16 17v4\"/><path d=\"M21 12h-9\"/><path d=\"M21 19h-5\"/><path d=\"M21 5h-7\"/><path d=\"M8 10v4\"/><path d=\"M8 12H3\"/>","x":"<path d=\"M18 6 6 18\"/><path d=\"m6 6 12 12\"/>","minus":"<path d=\"M5 12h14\"/>","play":"<path d=\"M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z\"/>","external-link":"<path d=\"M15 3h6v6\"/><path d=\"M10 14 21 3\"/><path d=\"M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6\"/>","star":"<path d=\"M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z\"/>","info":"<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 16v-4\"/><path d=\"M12 8h.01\"/>","eye":"<path d=\"M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>"};
+const ICON={"smartphone":"<rect width=\"14\" height=\"20\" x=\"5\" y=\"2\" rx=\"2\" ry=\"2\"/><path d=\"M12 18h.01\"/>","house":"<path d=\"M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8\"/><path d=\"M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\"/>","layout-dashboard":"<rect width=\"7\" height=\"9\" x=\"3\" y=\"3\" rx=\"1\"/><rect width=\"7\" height=\"5\" x=\"14\" y=\"3\" rx=\"1\"/><rect width=\"7\" height=\"9\" x=\"14\" y=\"12\" rx=\"1\"/><rect width=\"7\" height=\"5\" x=\"3\" y=\"16\" rx=\"1\"/>","check":"<path d=\"M20 6 9 17l-5-5\"/>","plus":"<path d=\"M5 12h14\"/><path d=\"M12 5v14\"/>","chevron-down":"<path d=\"m6 9 6 6 6-6\"/>","chevron-right":"<path d=\"m9 18 6-6-6-6\"/>","sliders-horizontal":"<path d=\"M10 5H3\"/><path d=\"M12 19H3\"/><path d=\"M14 3v4\"/><path d=\"M16 17v4\"/><path d=\"M21 12h-9\"/><path d=\"M21 19h-5\"/><path d=\"M21 5h-7\"/><path d=\"M8 10v4\"/><path d=\"M8 12H3\"/>","x":"<path d=\"M18 6 6 18\"/><path d=\"m6 6 12 12\"/>","minus":"<path d=\"M5 12h14\"/>","play":"<path d=\"M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z\"/>","external-link":"<path d=\"M15 3h6v6\"/><path d=\"M10 14 21 3\"/><path d=\"M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6\"/>","star":"<path d=\"M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z\"/>","info":"<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 16v-4\"/><path d=\"M12 8h.01\"/>","eye":"<path d=\"M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>","chevron-left":"<path d=\"m15 18-6-6 6-6\"/>"};
 /*@@END ICONS*/
 // The one place a drawing is assembled. The shapes come from the generated set above.
 const icon=(n,sw,cls)=>'<svg'+(cls?' class="'+cls+'"':'')+' viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="'+(sw||2)+'" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+ICON[n]+'</svg>';
@@ -482,7 +491,7 @@ const SUPA_URL='https://yyviiwnqgphyklcoijyd.supabase.co';
 // service key is ever in this file. PINs are hashed in the database and checked there.
 const SUPA_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inl5dmlpd25xZ3BoeWtsY29panlkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzU3MjE5OTEsImV4cCI6MjA5MTI5Nzk5MX0.I8YiBr-rfLVcc6DE8Z1PxEP2oxXCelv6mxqAY_wY7lc';
 const SHOTS=SUPA_URL+'/storage/v1/object/public/inspo-shots/';
-const BUILD='2026-12-07 09:43';   // the app compares this with inspo-version.json and reloads itself
+const BUILD='2026-12-07 10:29';   // the app compares this with inspo-version.json and reloads itself
 const TOKEN_KEY='inspo.token', LAST_KEY='inspo.last', VIEW_KEY='inspo.ideasView', NAME_KEY='inspo.lastName', SEEN_KEY='inspo.lastSeenId', SEENIDS_KEY='inspo.seenIds', CACHE_KEY='inspo.cache.v1';
 // FIRST is what the first screen needs. PAGE is the most the database hands over in one answer (1,000),
 // so everything is read in pages and nothing is silently cut off. STEP is how many cards a list draws at a time.
@@ -878,8 +887,13 @@ function sendDiag(){
 function signOut(){const t=S.token;forget();document.body.classList.remove('immersive');showGate();if(t)rpc('inspo_logout',{p_token:t}).catch(()=>{});}
 
 // ── ROUTER. The hash is the router. ──
+// The first screen of a visit is marked. Back on a shelf steps back through the hub, and on that first screen,
+// where nothing of the hub is behind it, it goes to the Counter instead of leaving the hub or doing nothing.
+let rooted=false;
 function route(){
   const h=(location.hash||'#feed').slice(1), parts=h.split('/');
+  if(!rooted){rooted=true;try{history.replaceState({root:true},'');}catch(e){}}
+  $('back-btn').hidden=!(parts[0]==='shelf'&&clientById(Number(parts[1])));
   document.querySelectorAll('.tab[data-tab],.side .nav[data-tab]').forEach(t=>t.classList.toggle('on',t.dataset.tab===(parts[0]==='shelf'?'home':parts[0])));
   $('app').classList.remove('feedmode');document.body.classList.remove('immersive');if(feedWatch){feedWatch.disconnect();feedWatch=null;}S.feed=null;
   if(parts[0]==='ideas')renderIdeas();else if(parts[0]==='used')renderUsed();else if(parts[0]==='home')renderHome();
@@ -1287,6 +1301,7 @@ async function autoPaste(){
     const u=await clipLink(), b=$('f-url');
     if(!u||!b||b.value.trim()||!draft||draft.id)return;
     b.value=u;unfurl(u);keepDraft();toast('Link pasted from your clipboard');
+    if($('f-client').value)toNote();   // link in, client known: the note is all that is left
   }catch(e){}
 }
 
@@ -1322,7 +1337,9 @@ function openFile(pre){
     '<span class="lbl">Picture</span><input id="f-shot" type="file" accept="image/*" hidden><button class="btn" type="button" data-act="shot" id="f-shot-btn">'+(draft.image_path?'Replace the picture':'Add a screenshot')+'</button>'+
     '<div class="actions pinned"><div class="err" id="f-err" role="alert" hidden></div><button class="btn primary" type="submit" id="f-save">'+(ed?'Save changes':'File it')+'</button><button class="btn quiet" type="button" data-act="close-sheet">Cancel</button></div></form>');
   $('f-url').addEventListener('change',()=>unfurl($('f-url').value.trim()));
-  $('f-url').addEventListener('input',()=>{$('f-save').hidden=false;$('f-save').disabled=false;$('f-err').hidden=true;});
+  $('f-url').addEventListener('input',()=>{$('f-save').hidden=false;$('f-save').disabled=false;$('f-err').hidden=true;$('f-url').removeAttribute('aria-invalid');});
+  $('f-note').addEventListener('input',()=>{const t=$('f-note');if(t.getAttribute('aria-invalid')){t.removeAttribute('aria-invalid');$('f-err').hidden=true;}});
+  $('f-note').addEventListener('keydown',ev=>{if(ev.key==='Enter'&&(ev.metaKey||ev.ctrlKey)){ev.preventDefault();const b=$('f-save');if(!b.disabled&&!b.hidden)saveFile();}});
   $('f-client').addEventListener('change',()=>document.querySelectorAll('#file-form [data-act="pick-client"]').forEach(c=>c.classList.toggle('on',c.dataset.id===$('f-client').value)));
   $('f-url').addEventListener('paste',()=>setTimeout(()=>unfurl($('f-url').value.trim()),0));
   $('f-shot').onchange=ev=>{const f=ev.target.files[0];if(f)uploadShot(f);};
@@ -1331,7 +1348,19 @@ function openFile(pre){
   askFor();wake();
   if(!ed)$('file-form').addEventListener('input',keepDraft);
   if(!ed&&pre.url)unfurl(pre.url);else if(kept&&kept.url)unfurl(kept.url);
+  if(DESK.matches&&!ed&&!$('f-url').value)$('f-url').focus();   // at a desk the next move is a paste from the keyboard
 }
+// The box the hub is asking for is brought into view inside the sheet, clear of the buttons, with the cursor in it.
+// `room` is how much of the form above the box stays in sight. `bad` rings the box in red until something is typed.
+function bringTo(el,bad,room){
+  const s=$('sheet');if(!el||!s)return;
+  const bar=s.querySelector('.actions.pinned'), sr=s.getBoundingClientRect(), r=el.getBoundingClientRect();
+  const free=(bar?bar.getBoundingClientRect().top:sr.bottom)-sr.top;
+  s.scrollTop+=r.top-sr.top-Math.max(12,Math.min(room||120,free-r.height-12));
+  if(bad)el.setAttribute('aria-invalid','true');
+  try{el.focus();}catch(e){}
+}
+function toNote(){const t=$('f-note');if(t&&!t.value.trim()&&/^https?:\/\//i.test($('f-url').value.trim()))bringTo(t,false,210);}
 function showPreview(title,sub){
   const p=$('f-prev');if(!p)return;p.hidden=false;
   p.innerHTML=(draft.image_path?'<img alt="" src="'+esc(SHOTS+draft.image_path)+'">':'')+'<div><div class="t">'+esc(title||'No title found')+'</div><div class="s">'+esc(sub||'')+'</div></div>';
@@ -1387,8 +1416,8 @@ async function saveFile(){
   const er=$('f-err'), say=m=>{er.innerHTML=m;er.hidden=false;};er.hidden=true;
   const url=$('f-url').value.trim(), note=$('f-note').value.trim();
   const kind=(document.querySelector('#f-kinds .chip.on')||{}).dataset.k, lang=(document.querySelector('#f-langs .chip.on')||{dataset:{}}).dataset.g||'';
-  if(!/^https?:\/\//i.test(url))return say('Paste the full link, starting with https.');
-  if(!note)return say('Add a note before you file it. Say what kind of post it is, why it works and which client it suits. Without that, the next person sees a link and has to guess what you saw in it.');
+  if(!/^https?:\/\//i.test(url)){say('Paste the full link, starting with https.');return bringTo($('f-url'),true);}
+  if(!note){say('Add a note first. One line is enough, so the next person does not have to guess what you saw in it.');return bringTo($('f-note'),true);}
   const btn=$('f-save');btn.disabled=true;
   const client=$('f-client').value;
   try{
@@ -1397,7 +1426,7 @@ async function saveFile(){
       if(r.why==='duplicate'){const c=clientById(r.existing.client_id);if(!draft.id){dropShot(draft.image_path);draft.image_path=null;}btn.hidden=true;   // filing is refused, so the offer above is the one way on
         return say('This link is already on the shelf, filed by '+esc(nice(r.existing.added_by))+(c?' for '+esc(c.name):'')+'. You noticed the same thing, so add your note to it.<div class="actions" style="margin-top:10px"><button type="button" class="btn primary" data-act="append-note" data-id="'+r.existing.id+'">Add my note to that idea</button><button type="button" class="btn full" data-act="see-existing" data-id="'+r.existing.id+'">Open the one already filed</button></div>');}
       if(r.why==='session')return signOut();
-      return say({note:'Add a note before you file it.',url:'Paste the full link, starting with https.',kind:'Your seat cannot file that kind. Pick another or use Reference.',client:'That client is not active any more. Pick another.',not_yours:'Only the person who filed an idea can change it.',change_pin:'Choose your own PIN first.'}[r.why]||'The hub refused that. Try again.');}
+      say({note:'Add a note first. One line on why it works is enough.',url:'Paste the full link, starting with https.',kind:'Your seat cannot file that kind. Pick another or use Reference.',client:'That client is not active any more. Pick another.',not_yours:'Only the person who filed an idea can change it.',change_pin:'Choose your own PIN first.'}[r.why]||'The hub refused that. Try again.');if(r.why==='note')bringTo($('f-note'),true);else if(r.why==='url')bringTo($('f-url'),true);return;}
     const secs=Math.round((Date.now()-fileT0)/1000), wasEdit=!!draft.id;
     store(LAST_KEY,{kind,client});if(!wasEdit)store(DRAFT_KEY,null);
     const nid=Number(r.id), old=S.links.find(l=>l.id===nid);
@@ -1642,6 +1671,7 @@ document.addEventListener('click',async ev=>{
     case 'sign-out':closeSheet(signOut);break;
     case 'close-sheet':if(draft&&!draft.id&&draft.image_path&&$('file-form')){dropShot(draft.image_path);draft=null;}closeSheet();break;
     case 'go':{const h=el.dataset.hash;closeSheet(()=>{if(location.hash===h)route();else location.hash=h;});break;}
+    case 'back':if(history.state&&history.state.root){history.replaceState({root:true},'',location.pathname+location.search+'#home');route();}else history.back();break;
     case 'file':openFile({client:el.dataset.client||''});autoPaste();break;
     case 'edit':openFile({id});break;
     case 'detail':if(id)openDetail(id);break;
@@ -1662,7 +1692,7 @@ document.addEventListener('click',async ev=>{
     case 'shelf-kind':S.shelfKind=el.dataset.kind;route();break;
     case 'view':S.ideasView=el.dataset.v;store(VIEW_KEY,S.ideasView);WIN={};renderIdeas();break;
     case 'more':showMore(el.dataset.k);break;
-    case 'pick-client':{$('f-client').value=el.dataset.id;el.parentNode.querySelectorAll('.chip').forEach(c=>c.classList.toggle('on',c===el));keepDraft();break;}
+    case 'pick-client':{$('f-client').value=el.dataset.id;el.parentNode.querySelectorAll('.chip').forEach(c=>c.classList.toggle('on',c===el));keepDraft();toNote();break;}
     case 'qnote':{const t=$('f-note'),v=t.value.trim();t.value=(v?v+'\n':'')+el.dataset.q+': ';t.focus();t.setSelectionRange(t.value.length,t.value.length);keepDraft();break;}
     case 'append-note':{const note=$('f-note').value.trim();if(!note){toast('Write your note first, then add it',true);break;}
       el.disabled=true;
