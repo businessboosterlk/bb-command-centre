@@ -6720,6 +6720,11 @@ function demoRows(table){ return (DEMO_DATA[table] ? DEMO_DATA[table].slice() : 
 
 async function sb(table,q=''){
   if(DEMO_MODE) return demoRows(table);
+  /* L-TASKS-1000b (14 Dec 2026). The 2 Dec fix sent SBget('tasks') page by page but missed this older
+     reader. loadAll (every 7 minutes), the Task Book, My Day, Calendar, Pipeline and Bulk all read tasks
+     here, so D.tasks fell back to the first 1,000 rows and the 80 NEWEST tasks dropped out of memory
+     while still on screen: their tick found nothing and did nothing. Same rule as SBget now. */
+  if(table==='tasks'&&!/[?&](limit|offset)=/.test(q||'')){const all=await ccTasksAll(q||'?select=*');return all||[];}
   const ck=table+'|'+q;
   const hit=_sbCacheGet(ck);if(hit)return hit;
   try{
@@ -7919,11 +7924,11 @@ function myDayRow(t,isOverdue){
 }
 
 async function completeMyDayTask(id){
-  const t=D.tasks.find(x=>String(x.id)===String(id));
+  const t=await ccTaskFind(id);
   if(!t)return;
-  t.done=true;
+  const _cn=new Date().toISOString();ccTaskApply(id,{done:true,completed_at:_cn,updated_at:_cn});
   renderMyDay();
-  try{ await sbC('tasks','PATCH',{done:true},`?id=eq.${id}`); }catch(e){console.error('completeMyDayTask',e);}
+  try{ const _n=new Date().toISOString(); await sbC('tasks','PATCH',{done:true,completed_at:_n,updated_at:_n},`?id=eq.${id}`); }catch(e){console.error('completeMyDayTask',e);}
 }
 
 /* ══════════════════════════════════════
@@ -8173,9 +8178,9 @@ function renderPipePending(){
 }
 
 async function completePipeTask(id){
-  const t=D.tasks.find(x=>String(x.id)===String(id));
+  const t=await ccTaskFind(id);
   if(!t)return;
-  t.done=true;
+  const _cn=new Date().toISOString();ccTaskApply(id,{done:true,completed_at:_cn,updated_at:_cn});
   renderPipelinePage();
   try{ const _n=new Date().toISOString();
        await SBpatch('tasks',id,{done:true,completed_at:_n,updated_at:_n}); }
@@ -8463,11 +8468,11 @@ function calShowDetail(dateStr){
 }
 
 async function calCompleteTask(id){
-  const t=(D.tasks||[]).find(x=>String(x.id)===String(id));
+  const t=await ccTaskFind(id);
   if(!t)return;
-  t.done=true;
+  const _cn=new Date().toISOString();ccTaskApply(id,{done:true,completed_at:_cn,updated_at:_cn});
   renderCalendar();
-  try{ await sbC('tasks','PATCH',{done:true},`?id=eq.${id}`); }catch(e){console.error('calCompleteTask',e);}
+  try{ const _n=new Date().toISOString(); await sbC('tasks','PATCH',{done:true,completed_at:_n,updated_at:_n},`?id=eq.${id}`); }catch(e){console.error('calCompleteTask',e);}
 }
 
 function openCalEventModal(){
@@ -12312,7 +12317,9 @@ function ccRefreshTaskViews(){
       }
       const now=sig(rows);
       if(!last)last=sig(D.tasks&&D.tasks.length?D.tasks:TASKS);
-      if(now===last)return;
+      /* L-TASKS-1000b: also repair a book that is short in memory, not only one that changed */
+      const _have=(D.tasks&&D.tasks.length)?D.tasks.length:(TASKS||[]).length;
+      if(now===last&&_have===rows.length)return;
       last=now;
       /* drop the read cache so any later read of tasks is fresh too */
       Object.keys(_sbCache).forEach(k=>{if(k.indexOf('tasks|')===0)delete _sbCache[k]});
@@ -12451,8 +12458,17 @@ function renderTaskBook(){
   tbody.innerHTML=rows;
 }
 
+async function ccTaskFind(id){
+  /* L-TASKS-1000b: a tick on a row that is on screen must never return in silence */
+  let t=(D.tasks||[]).find(x=>String(x.id)===String(id))||((typeof TASKS!=='undefined'&&TASKS)||[]).find(x=>String(x.id)===String(id));
+  if(t){if(!(D.tasks||[]).some(x=>String(x.id)===String(id)))D.tasks=[...(D.tasks||[]),t];return (D.tasks||[]).find(x=>String(x.id)===String(id));}
+  const r=await sbC('tasks','GET',null,`?id=eq.${id}&select=*&limit=1`);
+  if(Array.isArray(r)&&r[0]){D.tasks=[...(D.tasks||[]),r[0]];return r[0];}
+  sbWriteToast('Not saved: that task could not be found, refresh the page');
+  return null;
+}
 async function toggleTaskBook(id){
-  const t=(D.tasks||[]).find(x=>String(x.id)===String(id));
+  const t=await ccTaskFind(id);
   if(!t)return;
   const newDone=!t.done;
   const _now=new Date().toISOString();
