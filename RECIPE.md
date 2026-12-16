@@ -43,7 +43,7 @@ python3 qa-check.py
 python3 -m http.server 4400 --bind 127.0.0.1
 # then open http://127.0.0.1:4400/index.html?selftest after signing in. Or run runSelfTest() in the console
 ```
-`qa-check.py` must exit 0 (it also runs `node --check` on every inline script and, since 7 Dec 2026, `node scan-cards.check.mjs`, 16 checks on the scan cards, and `node login.check.mjs`, 19 checks on the sign-in screen in a real browser with the mouse crossing the cards). LANDMINES.md says the self test runs 62 checks. For
+`qa-check.py` must exit 0 (it also runs `node --check` on every inline script and, since 7 Dec 2026, `node scan-cards.check.mjs`, 16 checks on the scan cards, and `node login.check.mjs`, 19 checks on the sign-in screen in a real browser with the mouse crossing the cards). Since 16 Dec 2026 it also runs `node session.check.mjs` (18 checks, the sign-in stays alive), `node back.check.mjs` (10 checks, Back never leaves the app) and `node pages.check.mjs --quick` (every page opened for both founders and Demo, phone and desk); the whole gate takes about three minutes and needs the internet. Before a large change also run `node pages.check.mjs` with no flag, which presses one of every kind of button and takes longer. LANDMINES.md says the self test runs 62 checks. For
 the Thulaib Home and Send a task checks, follow `home/RECIPE.md` and `handoff/RECIPE.md`.
 
 ## 5. Deliver or deploy
