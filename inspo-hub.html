@@ -439,6 +439,23 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline:none}
 .fpill{position:fixed;top:calc(var(--sat) + 14px);left:50%;transform:translateX(-50%);z-index:16;min-height:44px;padding:0 18px;border-radius:999px;background:var(--accent);color:#140a05;font-weight:700;font-size:14px;box-shadow:0 6px 18px rgba(0,0,0,.45)}
 @media(min-width:1024px){.fpill{top:96px;left:calc(50% + 124px)}}
 
+/* INFLUENCERS. A face first, then what the person can do and which languages they can do it in. */
+.hubseg{margin:0 0 12px}
+@media(min-width:1024px){.hubseg{display:none}}
+.person{display:flex;gap:14px;align-items:flex-start;text-align:left;width:100%;padding:14px}
+.person .face{width:84px;height:104px;border-radius:var(--r-sm);object-fit:cover;flex:none;background:var(--surface2);display:grid;place-items:center;font-size:26px;font-weight:700;color:var(--text2)}
+.person .pb{flex:1;min-width:0}
+.person h3{font-size:16px;font-weight:700;line-height:1.3;overflow-wrap:anywhere}
+.person .can{font-size:14px;font-weight:600;color:var(--accent);margin-top:2px}
+.person .ln{font-size:14px;color:var(--text2);margin-top:4px;overflow-wrap:anywhere}
+.person .by{font-size:12px;color:var(--text3);margin-top:8px}
+.person .by.old,.person .gap{color:var(--bad)}
+.lblrow{margin:12px 0 6px;font-size:13px;font-weight:600;color:var(--text2)}
+.langrow{display:grid;grid-template-columns:76px 1fr;gap:10px;align-items:center;margin-bottom:8px;font-size:15px;font-weight:600}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+.chip svg{width:16px;height:16px}
+@media(min-width:1024px){.people{grid-template-columns:repeat(auto-fill,minmax(320px,1fr))}.pbar select{width:200px;flex:none}.pbar .btn{width:auto}.pfilters{display:flex;gap:32px;flex-wrap:wrap}.pfilters .chips{margin:0;padding:0;-webkit-mask-image:none;mask-image:none}}
+
 /* Desktop toast. Placed AFTER the base rule on purpose: an earlier media block loses to it and leaves top AND bottom set. */
 @media(min-width:1024px){.toast{left:auto;right:28px;top:auto;bottom:28px;width:auto;max-width:380px;margin:0}}
 </style>
@@ -453,6 +470,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline:none}
   <a class="nav" href="#feed" data-tab="feed"><i data-ic="smartphone" data-sw="1.7"></i>Feed</a>
   <a class="nav" href="#home" data-tab="home"><i data-ic="house" data-sw="1.7"></i>Counter</a>
   <a class="nav" href="#ideas" data-tab="ideas"><i data-ic="layout-dashboard" data-sw="1.7"></i>Ideas</a>
+  <a class="nav" href="#people" data-tab="people"><i data-ic="users" data-sw="1.7"></i>Influencers</a>
   <a class="nav" href="#used" data-tab="used"><i data-ic="check" data-sw="1.7"></i>Used</a>
   <div class="cta"><button class="btn primary" data-act="file">File an idea</button><button class="btn" data-act="bulk">Bulk add</button></div>
   <div class="foot"><button class="nav" data-act="account" id="side-who"></button></div>
@@ -481,7 +499,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline:none}
 <script>
 'use strict';
 /*@@ICONS lucide-static 1.47.0, written by scripts/build-icons.mjs. Never edit by hand.*/
-const ICON={"smartphone":"<rect width=\"14\" height=\"20\" x=\"5\" y=\"2\" rx=\"2\" ry=\"2\"/><path d=\"M12 18h.01\"/>","house":"<path d=\"M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8\"/><path d=\"M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\"/>","layout-dashboard":"<rect width=\"7\" height=\"9\" x=\"3\" y=\"3\" rx=\"1\"/><rect width=\"7\" height=\"5\" x=\"14\" y=\"3\" rx=\"1\"/><rect width=\"7\" height=\"9\" x=\"14\" y=\"12\" rx=\"1\"/><rect width=\"7\" height=\"5\" x=\"3\" y=\"16\" rx=\"1\"/>","check":"<path d=\"M20 6 9 17l-5-5\"/>","plus":"<path d=\"M5 12h14\"/><path d=\"M12 5v14\"/>","chevron-down":"<path d=\"m6 9 6 6 6-6\"/>","chevron-right":"<path d=\"m9 18 6-6-6-6\"/>","sliders-horizontal":"<path d=\"M10 5H3\"/><path d=\"M12 19H3\"/><path d=\"M14 3v4\"/><path d=\"M16 17v4\"/><path d=\"M21 12h-9\"/><path d=\"M21 19h-5\"/><path d=\"M21 5h-7\"/><path d=\"M8 10v4\"/><path d=\"M8 12H3\"/>","x":"<path d=\"M18 6 6 18\"/><path d=\"m6 6 12 12\"/>","minus":"<path d=\"M5 12h14\"/>","play":"<path d=\"M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z\"/>","external-link":"<path d=\"M15 3h6v6\"/><path d=\"M10 14 21 3\"/><path d=\"M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6\"/>","star":"<path d=\"M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z\"/>","info":"<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 16v-4\"/><path d=\"M12 8h.01\"/>","eye":"<path d=\"M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>","chevron-left":"<path d=\"m15 18-6-6 6-6\"/>"};
+const ICON={"smartphone":"<rect width=\"14\" height=\"20\" x=\"5\" y=\"2\" rx=\"2\" ry=\"2\"/><path d=\"M12 18h.01\"/>","house":"<path d=\"M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8\"/><path d=\"M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\"/>","layout-dashboard":"<rect width=\"7\" height=\"9\" x=\"3\" y=\"3\" rx=\"1\"/><rect width=\"7\" height=\"5\" x=\"14\" y=\"3\" rx=\"1\"/><rect width=\"7\" height=\"9\" x=\"14\" y=\"12\" rx=\"1\"/><rect width=\"7\" height=\"5\" x=\"3\" y=\"16\" rx=\"1\"/>","check":"<path d=\"M20 6 9 17l-5-5\"/>","plus":"<path d=\"M5 12h14\"/><path d=\"M12 5v14\"/>","chevron-down":"<path d=\"m6 9 6 6 6-6\"/>","chevron-right":"<path d=\"m9 18 6-6-6-6\"/>","sliders-horizontal":"<path d=\"M10 5H3\"/><path d=\"M12 19H3\"/><path d=\"M14 3v4\"/><path d=\"M16 17v4\"/><path d=\"M21 12h-9\"/><path d=\"M21 19h-5\"/><path d=\"M21 5h-7\"/><path d=\"M8 10v4\"/><path d=\"M8 12H3\"/>","x":"<path d=\"M18 6 6 18\"/><path d=\"m6 6 12 12\"/>","minus":"<path d=\"M5 12h14\"/>","play":"<path d=\"M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z\"/>","external-link":"<path d=\"M15 3h6v6\"/><path d=\"M10 14 21 3\"/><path d=\"M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6\"/>","star":"<path d=\"M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z\"/>","info":"<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 16v-4\"/><path d=\"M12 8h.01\"/>","eye":"<path d=\"M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>","chevron-left":"<path d=\"m15 18-6-6 6-6\"/>","users":"<path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\"/><path d=\"M16 3.128a4 4 0 0 1 0 7.744\"/><path d=\"M22 21v-2a4 4 0 0 0-3-3.87\"/><circle cx=\"9\" cy=\"7\" r=\"4\"/>"};
 /*@@END ICONS*/
 // The one place a drawing is assembled. The shapes come from the generated set above.
 const icon=(n,sw,cls)=>'<svg'+(cls?' class="'+cls+'"':'')+' viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="'+(sw||2)+'" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+ICON[n]+'</svg>';
@@ -491,7 +509,7 @@ const SUPA_URL='https://yyviiwnqgphyklcoijyd.supabase.co';
 // service key is ever in this file. PINs are hashed in the database and checked there.
 const SUPA_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inl5dmlpd25xZ3BoeWtsY29panlkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzU3MjE5OTEsImV4cCI6MjA5MTI5Nzk5MX0.I8YiBr-rfLVcc6DE8Z1PxEP2oxXCelv6mxqAY_wY7lc';
 const SHOTS=SUPA_URL+'/storage/v1/object/public/inspo-shots/';
-const BUILD='2026-12-07 10:29';   // the app compares this with inspo-version.json and reloads itself
+const BUILD='2026-12-16 11:40';   // the app compares this with inspo-version.json and reloads itself
 const TOKEN_KEY='inspo.token', LAST_KEY='inspo.last', VIEW_KEY='inspo.ideasView', NAME_KEY='inspo.lastName', SEEN_KEY='inspo.lastSeenId', SEENIDS_KEY='inspo.seenIds', CACHE_KEY='inspo.cache.v1';
 // FIRST is what the first screen needs. PAGE is the most the database hands over in one answer (1,000),
 // so everything is read in pages and nothing is silently cut off. STEP is how many cards a list draws at a time.
@@ -642,7 +660,7 @@ function saveCache(){
     links,plays:S.plays.filter(p=>ids.has(p.inspo_link_id)),clients:S.clients,people:S.people,settings:S.settings});
 }
 function readCache(){try{const c=JSON.parse(read(CACHE_KEY)||'null');return c&&c.v===1&&c.me&&c.me.name&&Array.isArray(c.links)?c:null;}catch(e){return null;}}
-function forget(){store(TOKEN_KEY,null);store(CACHE_KEY,null);store('inspo.draft',null);S.token=null;S.me=null;S.links=[];S.plays=[];S.ready=false;S.stale=false;S.feed=null;reindex();}
+function forget(){store(TOKEN_KEY,null);store(CACHE_KEY,null);store('inspo.draft',null);S.token=null;S.me=null;S.links=[];S.plays=[];S.ready=false;S.stale=false;S.feed=null;P.list=null;P.f=noPF();tdraft=null;reindex();}
 const clientById=id=>IDX.client.get(id);
 const playsOf=id=>IDX.plays.get(id)||NONE;
 const setting=(k,d)=>S.settings[k]==null?d:S.settings[k];
@@ -862,6 +880,7 @@ function redraw(){
   }
   const a=document.activeElement;
   if(a&&a.id==='q'&&$('ideas-out')){drawIdeas();return;}
+  if(a&&a.id==='pq'&&$('people-out')){drawPeople();return;}
   const y=window.scrollY;route();window.scrollTo(0,y);
 }
 // A phone reports its own geometry, so a layout fault is read as numbers, never guessed from a photo.
@@ -894,9 +913,9 @@ function route(){
   const h=(location.hash||'#feed').slice(1), parts=h.split('/');
   if(!rooted){rooted=true;try{history.replaceState({root:true},'');}catch(e){}}
   $('back-btn').hidden=!(parts[0]==='shelf'&&clientById(Number(parts[1])));
-  document.querySelectorAll('.tab[data-tab],.side .nav[data-tab]').forEach(t=>t.classList.toggle('on',t.dataset.tab===(parts[0]==='shelf'?'home':parts[0])));
+  document.querySelectorAll('.tab[data-tab],.side .nav[data-tab]').forEach(t=>t.classList.toggle('on',t.dataset.tab===(parts[0]==='shelf'?'home':parts[0]==='people'&&t.classList.contains('tab')?'ideas':parts[0])));
   $('app').classList.remove('feedmode');document.body.classList.remove('immersive');if(feedWatch){feedWatch.disconnect();feedWatch=null;}S.feed=null;
-  if(parts[0]==='ideas')renderIdeas();else if(parts[0]==='used')renderUsed();else if(parts[0]==='home')renderHome();
+  if(parts[0]==='ideas')renderIdeas();else if(parts[0]==='people')renderPeople();else if(parts[0]==='used')renderUsed();else if(parts[0]==='home')renderHome();
   else if(parts[0]==='shelf'&&clientById(Number(parts[1])))renderShelf(Number(parts[1]));else renderFeed();
   window.scrollTo(0,0);updateFeedBadge();armMore();
 }
@@ -1095,7 +1114,7 @@ function armMore(){
 function showMore(k){
   WIN[k]=winOf(k)+STEP;
   const h=(location.hash||'#feed').slice(1).split('/');
-  if(h[0]==='ideas')drawIdeas();else if(h[0]==='used'){renderUsed();armMore();}else if(h[0]==='shelf'&&clientById(Number(h[1]))){renderShelf(Number(h[1]));armMore();}
+  if(h[0]==='ideas')drawIdeas();else if(h[0]==='people')drawPeople();else if(h[0]==='used'){renderUsed();armMore();}else if(h[0]==='shelf'&&clientById(Number(h[1]))){renderShelf(Number(h[1]));armMore();}
 }
 // The feed fills exactly the space between the title and the bar, measured, so the page itself never scrolls.
 function sizeFeed(){const w=$('feed');if(!w)return;if(!DESK.matches){w.style.height='';return;}const bar=DESK.matches?0:$('bar').getBoundingClientRect().height;w.style.height=Math.max(320,Math.floor(innerHeight-w.getBoundingClientRect().top-bar-(DESK.matches?24:0)))+'px';}
@@ -1193,7 +1212,7 @@ function renderIdeas(){
     h='<div class="fbar"><input id="q" type="search" placeholder="Search ideas" aria-label="Search ideas" value="'+esc(f.q)+'" enterkeyhint="search" autocomplete="off"><button class="btn" data-act="filters">Filters'+(extra?' · '+extra:'')+'</button></div>'+
       kindChips(f.kind,'kind')+'<div style="margin-top:12px">'+seg+'</div>';
   }
-  $('view').innerHTML=h+'<div id="ideas-out" aria-live="polite"></div>';
+  $('view').innerHTML=hubSeg('ideas')+h+'<div id="ideas-out" aria-live="polite"></div>';
   drawIdeas();
   // Typing redraws the results only. The box is never rebuilt under the thumb, so the keyboard never flickers.
   const q=$('q');q.oninput=()=>{clearTimeout(qT);qT=setTimeout(()=>{S.filter.q=q.value;WIN={};drawIdeas();},160);};
@@ -1660,6 +1679,153 @@ async function saveSetting(key,value){
   S.settings[key]=value;toast('Saved');
 }
 
+// ── INFLUENCERS. People, not links. One person can be several things and speak several languages. ──
+// Phone numbers and rates live here, so nothing on this screen is kept on the phone between visits.
+const ROLES=[['influencer','Influencer','Influencers'],['speaker','Speaker','Speakers'],['actor','Actor','Actors'],['model','Model','Models']];
+const OLD_DAYS=90;
+const noPF=()=>({q:'',role:'',langs:[],client:'',old:false});
+const P={list:null,money:false,f:noPF(),busy:false};
+let tdraft=null, pT=0;
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
+const isOld=t=>daysSince(t.checked_on+'T00:00:00')>OLD_DAYS;
+const rolesOf=t=>ROLES.filter(r=>t.roles.includes(r[0])).map(r=>r[1]).join(', ');
+const langsOf=t=>LANGS.filter(g=>t.languages[g]).sort((a,b)=>(t.languages[a]==='fluent'?0:1)-(t.languages[b]==='fluent'?0:1)).map(g=>g+(t.languages[g]==='some'?' (some)':'')).join(', ');
+const count=n=>n==null||n===''?'':n>=1e6?(Math.floor(n/1e5)/10)+'M':n>=1e4?Math.floor(n/1e3)+'K':Number(n).toLocaleString('en-GB');
+const followersOf=t=>t.followers==null?'':count(t.followers)+(Number(t.followers)===1?' follower':' followers');
+const faceOf=t=>t.image_path?'<img class="face" loading="lazy" alt="" data-n="'+esc(t.name)+'" src="'+esc(SHOTS+t.image_path)+'">':'<span class="face" aria-hidden="true">'+esc(String(t.name||'').trim().split(/\s+/).slice(0,2).map(w=>Array.from(w)[0]||'').join('').toUpperCase())+'</span>';
+function hubSeg(on){return '<div class="seg hubseg">'+[['ideas','Ideas'],['people','Influencers']].map(([k,n])=>'<button data-act="hub" data-h="'+k+'" class="'+(k===on?'on':'')+'">'+n+'</button>').join('')+'</div>';}
+async function loadPeople(){
+  if(P.busy)return;P.busy=true;
+  try{
+    const r=await rpc('inspo_talent_list',{p_token:S.token});
+    if(!r||!r.ok){if(r&&r.why==='session'){P.busy=false;return signOut();}throw new Error('refused');}
+    P.list=r.people;P.money=!!r.money;P.err='';
+  }catch(e){P.err=e&&e.status===404?'off':'net';}
+  P.busy=false;if($('people-out')&&!sheetOpen)drawPeople();
+}
+function peopleFound(){
+  const f=P.f,q=f.q.trim().toLowerCase();
+  return (P.list||[]).filter(t=>(!f.role||t.roles.includes(f.role))&&f.langs.every(g=>t.languages[g])&&(!f.client||t.client_ids.map(String).includes(f.client))&&(!f.old||isOld(t))&&
+    (!q||[t.name,t.topics,t.city,t.notes,t.url].join(' ').toLowerCase().includes(q)));
+}
+const clientOpts=(cur,first)=>'<option value="">'+first+'</option>'+S.clients.map(c=>'<option value="'+c.id+'"'+(String(cur)===String(c.id)?' selected':'')+'>'+esc(c.name)+'</option>').join('');
+function renderPeople(){
+  $('view-title').textContent='Influencers';
+  const f=P.f, extra=(f.client?1:0)+(f.old?1:0), desk=DESK.matches;
+  const box='<input id="pq" type="search" placeholder="'+(desk?'Search a name, a topic or a city':'Search people')+'" aria-label="Search people" value="'+esc(f.q)+'" enterkeyhint="search" autocomplete="off">';
+  const roles='<div><p class="lblrow">What they can do</p><div class="chips">'+[['','','Everyone']].concat(ROLES).map(r=>'<button class="chip'+(f.role===r[0]?' on':'')+'" data-act="tp-role" data-r="'+r[0]+'">'+r[2]+'</button>').join('')+'</div></div>';
+  const langs='<div><p class="lblrow">Speaks all of these</p><div class="chips">'+LANGS.map(g=>'<button class="chip'+(f.langs.includes(g)?' on':'')+'" data-act="tp-lang" data-g="'+g+'">'+g+'</button>').join('')+'</div></div>';
+  $('view').innerHTML=hubSeg('people')+'<div class="fbar pbar">'+box+(desk?'<select id="pd-client" aria-label="Client they suit">'+clientOpts(f.client,'Suits any client')+'</select><button class="chip'+(f.old?' on':'')+'" data-act="tp-old">Needs a check</button><button class="btn primary" data-act="tp-add">Add a person</button>':'<button class="btn" data-act="tp-filters">Filters'+(extra?' · '+extra:'')+'</button>')+'</div>'+
+    '<div class="pfilters">'+roles+langs+'</div>'+(desk?'':'<div style="margin-top:12px"><button class="btn primary" data-act="tp-add">Add a person</button></div>')+'<div id="people-out" aria-live="polite"></div>';
+  const q=$('pq');q.oninput=()=>{clearTimeout(pT);pT=setTimeout(()=>{P.f.q=q.value;WIN={};drawPeople();},160);};
+  const c=$('pd-client');if(c)c.onchange=()=>{P.f.client=c.value;WIN={};drawPeople();};
+  drawPeople();if(!P.list||Date.now()-(P.at||0)>120000){P.at=Date.now();loadPeople();}
+}
+function personCard(t){
+  const ln=langsOf(t), fo=followersOf(t), old=isOld(t);
+  return '<button class="card person" data-act="tp-open" data-id="'+t.id+'">'+faceOf(t)+'<span class="pb"><h3>'+esc(t.name)+'</h3><div class="can">'+esc(rolesOf(t))+'</div>'+
+    '<div class="ln'+(ln?'':' gap')+'">'+esc(ln||'Languages not filled in')+'</div>'+(fo||t.topics?'<div class="ln">'+esc([fo,t.topics].filter(Boolean).join(' · '))+'</div>':'')+
+    '<div class="by'+(old?' old':'')+'">'+(old?'Needs a check, last looked at ':'Checked ')+fmtDate(t.checked_on+'T00:00:00')+'</div></span></button>';
+}
+function drawPeople(){
+  const o=$('people-out');if(!o)return;
+  if(!P.list){
+    o.innerHTML=P.err==='off'?'<div class="card empty" style="margin-top:14px"><b>This section is not switched on yet</b>The page is ready. The list behind it has to be turned on first.</div>':
+      P.err?'<div class="card empty" style="margin-top:14px"><b>The list did not load</b>Check your connection and try again.<div class="actions"><button class="btn primary" data-act="tp-retry">Try again</button></div></div>':skeleton();return;}
+  const list=peopleFound(), all=P.list.length, f=P.f, on=f.q||f.role||f.langs.length||f.client||f.old;
+  o.innerHTML=!all?'<div class="card empty" style="margin-top:14px"><b>Nobody here yet</b>Add the first person. A name, what they can do and a link is enough to start.</div>':
+    '<p class="help" style="margin:12px 0 0">'+(on?list.length+' of '+all:all)+(all===1?' person':' people')+'</p>'+
+    (list.length?'<div class="ideas people">'+firstN(list,'people',personCard)+'</div>'+moreBtn(list,'people'):'<div class="card empty" style="margin-top:14px"><b>Nobody matches</b>Take a filter off and look again.<div class="actions"><button class="btn full" data-act="tp-clear">Clear filters</button></div></div>');
+  armMore();
+}
+function openPeopleFilters(){
+  openSheet('<h2>Filters</h2><label class="lbl" for="pl-client">Client they suit</label><select id="pl-client">'+clientOpts(P.f.client,'Any client')+'</select><span class="lbl">Show only</span><div class="wrapchips"><button class="chip'+(P.f.old?' on':'')+'" id="pl-old" data-act="toggle">Needs a check</button></div><p class="help">A person needs a check when nobody has looked at their details for '+OLD_DAYS+' days.</p>'+
+    '<div class="actions"><button class="btn primary" data-act="tp-f-apply">Show people</button><button class="btn full" data-act="tp-clear">Clear filters</button><button class="btn quiet" data-act="close-sheet">Cancel</button></div>');
+}
+function openPerson(id){
+  const t=(P.list||[]).find(x=>x.id===id);if(!t)return toast('That person is no longer on the list',true);
+  const suits=t.client_ids.map(clientById).filter(Boolean).map(c=>c.name).join(', '), mine=up(t.added_by)===up(S.me.name)||S.me.is_admin;
+  const line=(k,v)=>v?'<p class="kv"><b>'+k+'</b> '+v+'</p>':'';
+  openSheet('<h2>'+esc(t.name)+'</h2><p class="lead">'+esc(rolesOf(t))+'</p>'+(t.image_path?'<img class="detail-pic" alt="" src="'+esc(SHOTS+t.image_path)+'">':'')+
+    line('Speaks',esc(langsOf(t)||'not filled in'))+line('Followers',esc((followersOf(t)||'').replace(' followers','')))+line('Posts about',esc(t.topics))+line('Suits',esc(suits))+line('Based in',esc(t.city))+
+    line('Phone',t.phone?'<a href="tel:'+esc(t.phone.replace(/[^0-9+]/g,''))+'">'+esc(t.phone)+'</a>':'')+(P.money?line('Rate',esc(t.rate)):'')+line('Notes',esc(t.notes))+
+    '<p class="kv">Added by '+esc(nice(t.added_by))+' · last checked '+fmtDate(t.checked_on+'T00:00:00')+'</p>'+
+    '<div class="actions">'+(t.url?'<a class="btn primary" href="'+esc(t.url)+'" target="_blank" rel="noopener noreferrer">Open their profile</a>':'')+
+    '<button class="btn" data-act="tp-edit" data-id="'+id+'">Edit</button><button class="btn" data-act="tp-checked" data-id="'+id+'">Still correct</button>'+(mine?'<button class="btn danger full" data-act="tp-del" data-id="'+id+'">Delete</button>':'')+'<button class="btn quiet" data-act="close-sheet">Close</button></div>');
+}
+function openTalent(id){
+  const t=id?P.list.find(x=>x.id===id):null, v=t||{name:'',roles:P.f.role?[P.f.role]:[],languages:{},client_ids:[]};
+  tdraft={id:t?t.id:null,was:t?t.image_path:null,image:t?t.image_path:null,clients:v.client_ids.filter(clientById),asked:'',shots:[]};
+  const f=(k,label,val,more)=>'<div><label class="lbl" for="t-'+k+'">'+label+'</label><input id="t-'+k+'" value="'+esc(val==null?'':val)+'" autocomplete="off" '+(more||'')+'></div>';
+  openSheet('<h2>'+(t?'Edit '+esc(t.name):'Add a person')+'</h2><form id="talent-form" novalidate><label class="lbl" for="t-url">Link to their profile</label><div class="urlrow"><input id="t-url" type="url" inputmode="url" placeholder="Instagram, TikTok, YouTube or Facebook" autocapitalize="off" autocorrect="off" spellcheck="false" value="'+esc(v.url||'')+'"><button class="btn" type="button" data-act="tp-paste">Paste</button></div><div class="preview" id="t-prev" hidden></div>'+
+    f('name','Name',v.name,'autocapitalize="words"')+
+    '<span class="lbl">What they can do. Pick all that fit</span><div class="wrapchips" id="t-roles">'+ROLES.map(r=>'<button type="button" class="chip'+(v.roles.includes(r[0])?' on':'')+'" data-act="toggle" data-r="'+r[0]+'">'+r[1]+'</button>').join('')+'</div>'+
+    '<span class="lbl">Languages on camera</span>'+LANGS.map(g=>'<div class="langrow"><span>'+g+'</span><div class="seg" data-g="'+g+'">'+[['','No'],['some','Some'],['fluent','Fluent']].map(([k,n])=>'<button type="button" data-act="tp-level" data-l="'+k+'" aria-label="'+g+', '+n+'" class="'+((v.languages[g]||'')===k?'on':'')+'">'+n+'</button>').join('')+'</div></div>').join('')+
+    '<div class="two">'+f('followers','Followers',v.followers,'inputmode="numeric" placeholder="25000"')+f('city','Based in',v.city,'placeholder="Colombo"')+'</div>'+f('topics','Posts about',v.topics,'placeholder="Food, travel, family"')+
+    '<label class="lbl" for="t-client">Clients they suit</label><select id="t-client">'+clientOpts('','Add a client')+'</select><div class="wrapchips" id="t-clients" style="margin-top:8px"></div>'+
+    (P.money?'<div class="two">'+f('phone','Phone',v.phone,'type="tel"')+f('rate','Rate',v.rate,'placeholder="LKR 50,000 a reel"')+'</div><p class="help">Only heads and owners can see the rate.</p>':f('phone','Phone',v.phone,'type="tel"'))+
+    '<label class="lbl" for="t-notes">Notes</label><textarea id="t-notes" placeholder="How they come across on camera, who they worked with, how to book them">'+esc(v.notes||'')+'</textarea>'+
+    '<span class="lbl">Photo</span><input id="t-shot" type="file" accept="image/*" hidden><button class="btn" type="button" data-act="tp-shot" id="t-shot-btn"></button>'+
+    '<div class="actions pinned"><div class="err" id="t-err" role="alert" hidden></div><button class="btn primary" type="submit" id="t-save">'+(t?'Save changes':'Add to the hub')+'</button><button class="btn quiet" type="button" data-act="close-sheet">Cancel</button></div></form>');
+  $('t-url').addEventListener('change',()=>talentLink($('t-url').value.trim()));
+  $('t-client').onchange=ev=>{const c=Number(ev.target.value);ev.target.value='';if(c&&!tdraft.clients.includes(c)){tdraft.clients.push(c);drawTalentClients();}};
+  $('t-shot').onchange=ev=>{const x=ev.target.files[0];if(x)talentShot(x);};
+  $('talent-form').addEventListener('input',ev=>{if(ev.target.getAttribute('aria-invalid')){ev.target.removeAttribute('aria-invalid');$('t-err').hidden=true;}});
+  $('talent-form').onsubmit=ev=>{ev.preventDefault();saveTalent();};
+  drawTalentClients();talentPic('Photo saved');wake();
+  if(DESK.matches&&!t)$('t-url').focus();
+}
+function drawTalentClients(){const o=$('t-clients');o.hidden=!tdraft.clients.length;o.innerHTML=tdraft.clients.map(c=>'<button type="button" class="chip on" data-act="tp-client-drop" data-id="'+c+'" aria-label="Remove '+esc(clientById(c).name)+'">'+esc(clientById(c).name)+icon('x',2)+'</button>').join('');}
+function talentPic(sub){const p=$('t-prev');if(!p)return;$('t-shot-btn').textContent=tdraft.image?'Replace the photo':'Add a photo';p.hidden=!tdraft.image&&!sub.startsWith('No ');if(!p.hidden)p.innerHTML=(tdraft.image?'<img alt="" src="'+esc(SHOTS+tdraft.image)+'">':'')+'<div><div class="s">'+esc(sub)+'</div></div>';}
+// Every picture this sheet stored and did not keep is cleared away. `keep` is the one that was saved.
+function dropTalentShots(keep){if(!tdraft)return;tdraft.shots.filter(x=>x!==keep).forEach(dropShot);if(keep!==null&&tdraft.was&&tdraft.was!==keep)dropShot(tdraft.was);tdraft=null;}
+async function talentLink(url){
+  const d=tdraft;if(!/^https?:\/\//i.test(url)||!d||d.asked===url)return;d.asked=url;
+  let r=null;try{r=await api('/functions/v1/inspo-unfurl',{method:'POST',body:JSON.stringify({token:S.token,url})});}catch(e){}
+  if(r&&r.image_path&&(tdraft!==d||d.asked!==url||d.image)){dropShot(r.image_path);r.image_path=null;}
+  if(tdraft!==d||d.asked!==url||!$('talent-form'))return;
+  const n=String(r&&r.title||'').split(/\s*[(|•·@]/)[0].trim();
+  if(n&&!$('t-name').value.trim()&&!/^(instagram|tiktok|youtube|facebook|log ?in)\b/i.test(n))$('t-name').value=n.slice(0,80);
+  if(r&&r.image_path){d.image=r.image_path;d.shots.push(r.image_path);}
+  talentPic(d.image?'Photo saved':'No photo came back from '+platformOf(url)+'. Add one below if you can');
+}
+async function talentShot(file){
+  const d=tdraft,b=$('t-shot-btn');b.disabled=true;b.textContent='Saving the photo';
+  try{const r=await api('/functions/v1/inspo-unfurl',{method:'POST',ms:60000,body:JSON.stringify({token:S.token,image_b64:await shrink(file)})});
+    if(!r||!r.ok)throw new Error((r&&r.why)||'upload refused');
+    if(tdraft!==d)return dropShot(r.image_path);d.image=r.image_path;d.shots.push(r.image_path);
+  }catch(e){toast('The photo did not save: '+(e.message||e),true);}
+  if(tdraft===d&&$('t-shot-btn')){b.disabled=false;talentPic('Photo saved');}
+}
+async function saveTalent(){
+  const er=$('t-err'), val=k=>$('t-'+k)?$('t-'+k).value.trim():'', say=(m,k)=>{er.innerHTML=m;er.hidden=false;if(k)bringTo($('t-'+k),k!=='roles');};er.hidden=true;
+  const roles=[...document.querySelectorAll('#t-roles .chip.on')].map(b=>b.dataset.r), languages={};
+  document.querySelectorAll('#talent-form .seg').forEach(g=>{const l=g.querySelector('.on').dataset.l;if(l)languages[g.dataset.g]=l;});
+  const fol=val('followers').toLowerCase().replace(/[,\s]/g,''), m=fol.match(/^(\d+(?:\.\d+)?)([km]?)$/);
+  const WHY={name:['Add their name first.','name'],roles:['Pick at least one thing they can do.','roles'],url:['An influencer needs a link to their profile, starting with https.','url'],reach:['Add a link or a phone number, so somebody can reach them.','phone']};
+  if(val('url')&&!/^https?:\/\//i.test(val('url')))return say('Paste the full link, starting with https.','url');
+  if(!val('name'))return say(...WHY.name);
+  if(!roles.length)return say(...WHY.roles);
+  if(!val('url')&&roles.includes('influencer'))return say(...WHY.url);
+  if(!val('url')&&!val('phone'))return say(...WHY.reach);
+  if(fol&&!m)return say('Type the followers as a number, for example 25000 or 25k.','followers');
+  const row={id:tdraft.id||'',name:val('name'),roles,languages,url:val('url'),followers:m?String(Math.round(Number(m[1])*({k:1e3,m:1e6}[m[2]]||1))):'',topics:val('topics'),city:val('city'),client_ids:tdraft.clients,phone:val('phone'),rate:val('rate'),notes:val('notes'),image_path:tdraft.image||''};
+  const b=$('t-save');b.disabled=true;
+  try{
+    const r=await rpc('inspo_talent_save',{p_token:S.token,p:row});
+    if(!r||!r.ok){b.disabled=false;const why=r&&r.why;
+      if(why==='session')return signOut();
+      if(why==='duplicate')return say('That link is already on the list as '+esc(r.existing.name)+', added by '+esc(nice(r.existing.added_by))+'.<div class="actions"><button type="button" class="btn full" data-act="tp-open" data-id="'+r.existing.id+'">Open '+esc(r.existing.name)+'</button></div>');
+      return WHY[why]?say(...WHY[why]):say(why==='missing'?'Somebody deleted this person while you were editing.':'The hub refused that. Try again.');}
+    const ed=!!tdraft.id, nid=Number(r.id), old=P.list.find(x=>x.id===nid), blank=x=>x===''?null:x;
+    const now=Object.assign({added_by:S.me.name,created_at:new Date().toISOString()},old||{},row,{id:nid,followers:row.followers===''?null:Number(row.followers),checked_on:today()});
+    ['url','topics','city','phone','rate','notes','image_path'].forEach(k=>{now[k]=blank(now[k]);});
+    P.list=ed?P.list.map(x=>x.id===nid?now:x):[now].concat(P.list);
+    dropTalentShots(now.image_path||'');
+    closeSheet(()=>{drawPeople();toast(ed?'Changes saved':now.name+' is in the hub');});
+  }catch(e){b.disabled=false;say(e&&e.status===404?'This section is not switched on yet, so nothing can be saved.':'It did not save: '+esc(e.message||e));}
+}
+
 // ── ONE CLICK HANDLER. No inline handlers, no user text inside an attribute that runs. ──
 document.addEventListener('click',async ev=>{
   const el=ev.target.closest('[data-act]');if(!el)return;
@@ -1669,7 +1835,7 @@ document.addEventListener('click',async ev=>{
     case 'account':openAccount();break;
     case 'admin':openAdmin();break;
     case 'sign-out':closeSheet(signOut);break;
-    case 'close-sheet':if(draft&&!draft.id&&draft.image_path&&$('file-form')){dropShot(draft.image_path);draft=null;}closeSheet();break;
+    case 'close-sheet':if($('talent-form'))dropTalentShots(null);if(draft&&!draft.id&&draft.image_path&&$('file-form')){dropShot(draft.image_path);draft=null;}closeSheet();break;
     case 'go':{const h=el.dataset.hash;closeSheet(()=>{if(location.hash===h)route();else location.hash=h;});break;}
     case 'back':if(history.state&&history.state.root){history.replaceState({root:true},'',location.pathname+location.search+'#home');route();}else history.back();break;
     case 'file':openFile({client:el.dataset.client||''});autoPaste();break;
@@ -1764,6 +1930,28 @@ document.addEventListener('click',async ev=>{
     case 'f-clear':S.filter={q:S.filter.q,kind:S.filter.kind,client:'',strong:false,unused:false};closeSheet(renderIdeas);break;
     case 'f-apply':S.filter.client=$('fl-client').value;S.filter.strong=$('fl-strong').classList.contains('on');S.filter.unused=$('fl-unused').classList.contains('on');closeSheet(renderIdeas);break;
     case 'toggle':el.classList.toggle('on');break;
+    case 'hub':if(location.hash!=='#'+el.dataset.h)location.hash='#'+el.dataset.h;break;
+    case 'tp-role':P.f.role=el.dataset.r;WIN={};renderPeople();break;
+    case 'tp-lang':P.f.langs=P.f.langs.includes(el.dataset.g)?P.f.langs.filter(x=>x!==el.dataset.g):P.f.langs.concat([el.dataset.g]);WIN={};renderPeople();break;
+    case 'tp-old':P.f.old=!P.f.old;WIN={};renderPeople();break;
+    case 'tp-filters':openPeopleFilters();break;
+    case 'tp-f-apply':P.f.client=$('pl-client').value;P.f.old=$('pl-old').classList.contains('on');WIN={};closeSheet(renderPeople);break;
+    case 'tp-clear':P.f=noPF();WIN={};if(sheetOpen)closeSheet(renderPeople);else renderPeople();break;
+    case 'tp-retry':P.list=null;P.err='';renderPeople();break;
+    case 'tp-add':openTalent();break;
+    case 'tp-edit':openTalent(id);break;
+    case 'tp-open':openPerson(id);break;
+    case 'tp-level':el.parentNode.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b===el));break;
+    case 'tp-client-drop':tdraft.clients=tdraft.clients.filter(x=>x!==id);drawTalentClients();break;
+    case 'tp-shot':$('t-shot').click();break;
+    case 'tp-paste':try{const u=await clipLink();if(u){$('t-url').value=u;talentLink(u);}else toast('There is no link on the clipboard',true);}catch(e){toast('Your phone would not share the clipboard. Press and hold in the box to paste',true);}break;
+    case 'tp-checked':{el.disabled=true;const r=await rpc('inspo_talent_checked',{p_token:S.token,p_id:id}).catch(()=>null);
+      if(!r||!r.ok){el.disabled=false;if(r&&r.why==='session')return signOut();toast('That did not save. Try again',true);break;}
+      const t=P.list.find(x=>x.id===id);if(t)t.checked_on=today();closeSheet(()=>{drawPeople();toast('Marked as checked today');});break;}
+    case 'tp-del':{const t=P.list.find(x=>x.id===id);if(!t||!confirm('Delete '+t.name+' for everyone?'))break;el.disabled=true;
+      const r=await rpc('inspo_talent_delete',{p_token:S.token,p_id:id}).catch(()=>null);
+      if(!r||!r.ok){el.disabled=false;if(r&&r.why==='session')return signOut();toast(r&&r.why==='not_yours'?'Only the person who added them, or an admin, can delete':'Could not delete that. Try again',true);break;}
+      P.list=P.list.filter(x=>x.id!==id);dropShot(t.image_path);closeSheet(()=>{drawPeople();toast(t.name+' deleted');});break;}
   }
 });
 function openKinds(){
@@ -1796,6 +1984,7 @@ document.addEventListener('error',ev=>{
     im.insertAdjacentHTML('afterend','<div class="fquote"><span class="fp">'+esc(l&&l.platform||'Link')+'</span><div class="fq">'+esc(l&&l.notes||'')+'</div></div>');im.remove();fc.classList.add('text');return;}
   if(ic&&im.classList.contains('pic')){const l=S.links.find(x=>x.id===Number(ic.dataset.id));
     im.insertAdjacentHTML('afterend','<div class="nopic"><span class="p">'+esc(l&&l.platform||'Link')+'</span><span class="k">The picture did not load</span></div>');im.remove();return;}
+  if(im.classList.contains('face')){im.insertAdjacentHTML('afterend',faceOf({name:im.dataset.n}));im.remove();return;}
   im.hidden=true;
 },true);
 let ariaT=0;
