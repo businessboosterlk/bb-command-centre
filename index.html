@@ -1760,6 +1760,7 @@ html[data-page="finance"] .main > .content{overflow-x:clip;overflow-y:visible}
     if (gate && /\/rest\/v1\//.test(url) && String((init && init.method) || 'GET').toUpperCase() === 'GET') {
       if (held >= HELD_MAX) return new Response('{"message":"Not signed in yet"}', { status: 401, headers: { 'Content-Type': 'application/json' } });
       held++; await gate;
+      pretend = demo(url); if (pretend) return pretend;          // it waited here and Demo was chosen: ask again (16 Dec, seen on the live page)
       if (init && init.headers && typeof bbBearer === 'function') { var hh = new Headers(init.headers); if (hh.has('Authorization')) hh.set('Authorization', bbBearer()); init = Object.assign({}, init, { headers: hh }); }
     }
     if (!/\/rest\/v1\/clients(\?|$)/.test(url)) return typeof input === 'string' ? whole(url, init) : _fetch(input, init);
