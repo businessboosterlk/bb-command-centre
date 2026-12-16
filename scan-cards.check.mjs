@@ -52,6 +52,7 @@ function world(net) {
     Promise, Date, JSON, Math, Set, String, Number, parseInt, Array, Object,
     localStorage: { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } },
     document: { readyState: 'loading', addEventListener() {}, getElementById: el, createElement: () => el('new' + Math.random()), querySelectorAll: () => [], body: el('body'), head: el('head') },
+    navigator: {}, bbGate: { isShut: () => true, shut() {}, open() {} },   /* L-CC-054: the renewal uses both */
     SB_URL: 'https://db.invalid', SB_KEY: 'PUBLIC', BB_EMAIL: {}, ROLE: 'th', DEMO_MODE: false,
     fetch: (url, opt) => {
       url = String(url);

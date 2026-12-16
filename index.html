@@ -1529,9 +1529,10 @@ html[data-page="finance"] .main > .content{overflow-x:clip;overflow-y:visible}
 .finc-quiet{grid-column:1/-1;background:none;border:0;color:var(--text-3);font:inherit;font-size:14px;cursor:pointer}
 .finc-quiet:disabled,.finc-bar button:disabled{opacity:.45;cursor:default}
 .finc-bar .finc-danger{color:var(--red)}
-#finc-toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(80px + var(--sab));z-index:10000;display:flex;align-items:center;gap:14px;max-width:calc(100vw - 32px);background:var(--surface);border:1px solid var(--border-strong);color:var(--text);padding:12px 16px;border-radius:10px;font-size:13px;font-weight:600;box-shadow:var(--shadow-lg)}
+/* A notice never eats a press meant for the button under it (L-CC-058): only its own Undo takes one. */
+#finc-toast{pointer-events:none;position:fixed;left:50%;transform:translateX(-50%);bottom:calc(80px + var(--sab));z-index:10000;display:flex;align-items:center;gap:14px;max-width:calc(100vw - 32px);background:var(--surface);border:1px solid var(--border-strong);color:var(--text);padding:12px 16px;border-radius:10px;font-size:13px;font-weight:600;box-shadow:var(--shadow-lg)}
 #finc-toast.has-undo{padding:6px 6px 6px 16px}
-#finc-toast button{min-height:44px;min-width:72px;border:0;border-radius:8px;background:var(--accent-soft);color:var(--accent);font:inherit;font-weight:700;cursor:pointer;touch-action:manipulation}
+#finc-toast button{pointer-events:auto;min-height:44px;min-width:72px;border:0;border-radius:8px;background:var(--accent-soft);color:var(--accent);font:inherit;font-weight:700;cursor:pointer;touch-action:manipulation}
 @media (max-width:767px){
   .finc-age{grid-template-columns:1fr 1fr}
   .finc-age button:first-child{grid-column:1/-1}
@@ -1717,16 +1718,58 @@ html[data-page="finance"] .main > .content{overflow-x:clip;overflow-y:visible}
       cache = { at: Date.now(), key: auth, map: m }; return m;
     } catch(e){ return null; }
   }
+  /* THE SIGNED-OUT GATE (L-CC-054, 15 Dec 2026). With nobody signed in this page used to read the database as a stranger: money came
+     back empty, the empty answer was kept for 8 minutes and then shown to the founder who had just signed in. Reads now wait here
+     until a person is in, then go out under that person's sign-in. Writes are never held: they go, and a refusal is said out loud. */
+  var gate = null, open = null, held = 0, HELD_MAX = 80;
+  function shut(){ if (!gate) gate = new Promise(function(r){ open = r; }); }
+  window.bbGate = { shut: shut, open: function(){ if (open) open(); gate = null; open = null; held = 0; }, isShut: function(){ return !!gate; }, held: function(){ return held; } };
+  shut();
+  /* NO LIST IS EVER CUT SHORT (L-CC-055, 15 Dec 2026). Supabase hands back 1,000 rows at most and says nothing about the rest. That was
+     fixed for `tasks` on 2 Dec and again on 14 Dec, one reader at a time, while the 385 newest decisions, 156 graphics and 5,801 stage
+     moves were still being dropped. It is fixed here for every table: a list read that names no limit and comes back full is read again
+     page by page until a short page. A page that fails hands back the failure, never a short list passed off as the whole. */
+  async function whole(url, init){
+    var r = await _fetch(url, init);
+    if (!r.ok || String((init && init.method) || 'GET').toUpperCase() !== 'GET' || !/\/rest\/v1\/(?!rpc\/)/.test(url) || /[?&](limit|offset)=/.test(url) || hdr(init, 'Range')) return r;
+    if (!/^0-999\//.test(r.headers.get('content-range') || '')) return r;
+    var u = new URL(url), was = u.searchParams.get('order'), page = function(n){ u.searchParams.set('limit', '1000'); u.searchParams.set('offset', String(n * 1000)); return _fetch(u.toString(), init); };
+    if (!/(^|,)id(\.|,|$)/.test(was || '')) u.searchParams.set('order', (was ? was + ',' : '') + 'id.asc');          // a tie must not move a row between two pages
+    var first = await page(0);
+    if (first.status === 400) { if (was) u.searchParams.set('order', was); else u.searchParams.delete('order'); first = await page(0); }   // a view with no id column
+    if (!first.ok) return first;
+    var all = await first.json(), n = 1, more = all.length === 1000;
+    while (more && n < 60) {
+      var got = await Promise.all([page(n), page(n + 1), page(n + 2)]); n += 3;
+      for (var i = 0; i < got.length; i++) { if (!got[i].ok) return got[i]; var part = await got[i].json(); all = all.concat(part); if (part.length < 1000) { more = false; break; } }
+    }
+    if (more) console.error('a list passed 60,000 rows and the read stopped there: ' + u.pathname);
+    return new Response(JSON.stringify(all), { status: 200, headers: { 'Content-Type': 'application/json', 'Content-Range': '0-' + (all.length - 1) + '/' + all.length } });
+  }
+  /* DEMO TOUCHES NOTHING REAL (L-CC-056, 15 Dec 2026). sb() and sbC() served sample rows in Demo, but twelve other blocks call fetch
+     themselves, so a prospect in Demo was shown the real Ads board, the real alerts and the team's phone list. Nothing leaves here now. */
+  function demo(url){
+    try { if (!DEMO_MODE) return null; } catch(e){ return null; }
+    if (!/\.supabase\.co\//.test(url)) return null;
+    var t = (url.match(/\/rest\/v1\/([a-z0-9_]+)(\?|$)/) || [])[1], rows = t && typeof demoRows === 'function' ? demoRows(t) : [];
+    return new Response(JSON.stringify(rows), { status: 200, headers: { 'Content-Type': 'application/json', 'Content-Range': (rows.length ? '0-' + (rows.length - 1) : '*') + '/' + rows.length } });
+  }
   window.fetch = async function(input, init){
     var url = typeof input === 'string' ? input : (input && input.url) || String(input || '');
-    if (!/\/rest\/v1\/clients(\?|$)/.test(url)) return _fetch(input, init);
+    var pretend = demo(url); if (pretend) return pretend;
+    if (gate && /\/rest\/v1\//.test(url) && String((init && init.method) || 'GET').toUpperCase() === 'GET') {
+      if (held >= HELD_MAX) return new Response('{"message":"Not signed in yet"}', { status: 401, headers: { 'Content-Type': 'application/json' } });
+      held++; await gate;
+      if (init && init.headers && typeof bbBearer === 'function') { var hh = new Headers(init.headers); if (hh.has('Authorization')) hh.set('Authorization', bbBearer()); init = Object.assign({}, init, { headers: hh }); }
+    }
+    if (!/\/rest\/v1\/clients(\?|$)/.test(url)) return typeof input === 'string' ? whole(url, init) : _fetch(input, init);
     var u = new URL(url, location.href), method = String((init && init.method) || 'GET').toUpperCase();
     var reads = method === 'GET' || /return=representation/i.test(hdr(init, 'Prefer'));
     if (!reads) return _fetch(input, init);
     var sel = u.searchParams.get('select'), wants = false;
     if (!sel || sel.trim() === '*') { u.searchParams.set('select', COLS); wants = true; }
     else { var cols = sel.split(',').map(function(c){ return c.trim(); }); if (cols.indexOf('mrr') >= 0) { wants = true; cols = cols.filter(function(c){ return c !== 'mrr'; }); if (cols.indexOf('id') < 0) cols.unshift('id'); u.searchParams.set('select', cols.join(',')); } }
-    var res = await _fetch(u.toString(), init);
+    var res = await whole(u.toString(), init);
     if (!wants || !res.ok) return res;
     var body; try { body = await res.clone().json(); } catch(e){ return res; }
     var m = await fees(u.origin + '/rest/v1', init);
@@ -6639,7 +6682,7 @@ async function bbAuthLogin(role, typedPassword){
     const d=await r.json();
     if(d&&d.access_token){
       AUTH_TOKEN=d.access_token; AUTH_REFRESH=d.refresh_token||null;
-      AUTH_EXP=Date.now()+((d.expires_in||3600)*1000); AUTH_ROLE=role;
+      AUTH_EXP=Date.now()+((d.expires_in||3600)*1000); AUTH_ROLE=role; _bbDeadRt=null; _bbRenewAfter=0; _bbAuthState='in';
       /* the refresh token is what lets a returning session restore itself.
          Without it the only way back in would be a stored password, which is
          the exact thing this change exists to delete. */
@@ -6650,31 +6693,72 @@ async function bbAuthLogin(role, typedPassword){
   }catch(e){ console.warn('[Auth] login error',e); }
   AUTH_TOKEN=null; return false;
 }
+/* RENEWING THE SIGN-IN (L-CC-054, rewritten 15 Dec 2026). The renewal ticket works ONCE. The old version let every read that was
+   waiting send the same ticket, let two open tabs burn each other's, kept the dead one in memory and sent it 268 times overnight, then
+   carried on as a stranger with the money blank and not a word on screen. Five rules now:
+   one renewal at a time in this tab (_bbRenewing) and across tabs (navigator.locks); the newest ticket is the one in localStorage,
+   never the copy in memory; a ticket the server has refused is never sent twice; no internet is not a refusal, so the sign-in is kept;
+   a real refusal opens the sign-in screen and says why. */
+let _bbRenewing=null, _bbDeadRt=null, _bbRenewAfter=0, _bbAuthState='out';
 async function bbAuthEnsure(){
-  /* Renew with the refresh token. The old version called bbAuthLogin(role),
-     which only worked because a password was sitting in the source. There is
-     no password to re-send now, and that is the point. If the refresh fails
-     the caller gets no token and the user signs in again, which is correct:
-     an expired session should ask, not silently carry a secret around. */
-  if(AUTH_ROLE && (!AUTH_TOKEN || Date.now() > AUTH_EXP-120000)){
-    const rt = AUTH_REFRESH || localStorage.getItem('bb_cc_rt');
-    if(rt){
-      try{
-        const r=await fetch(`${SB_URL}/auth/v1/token?grant_type=refresh_token`,{
-          method:'POST',headers:{'apikey':SB_KEY,'Content-Type':'application/json'},
-          body:JSON.stringify({refresh_token:rt})});
-        const d=await r.json();
-        if(d&&d.access_token){
-          AUTH_TOKEN=d.access_token; AUTH_REFRESH=d.refresh_token||rt;
-          AUTH_EXP=Date.now()+((d.expires_in||3600)*1000);
-          localStorage.setItem('bb_cc_rt',AUTH_REFRESH);
-        } else { AUTH_TOKEN=null; localStorage.removeItem('bb_cc_rt'); }
-      }catch(e){ console.warn('[Auth] refresh failed',e); }
-    } else { AUTH_TOKEN=null; }
-  }
-  return AUTH_TOKEN;
+  if(!AUTH_ROLE) return AUTH_TOKEN;
+  if(AUTH_TOKEN && Date.now() <= AUTH_EXP-120000) return AUTH_TOKEN;
+  if(!_bbRenewing) _bbRenewing=_bbRenewLocked().finally(()=>{ _bbRenewing=null; });
+  return _bbRenewing;
 }
-function bbBearer(){ return 'Bearer ' + (AUTH_TOKEN || SB_KEY); }
+function _bbRenewLocked(){
+  return (navigator.locks && navigator.locks.request) ? navigator.locks.request('bb_cc_renew', _bbRenew) : _bbRenew();
+}
+async function _bbRenew(){
+  const live = () => (AUTH_TOKEN && Date.now() < AUTH_EXP) ? AUTH_TOKEN : null;
+  if(Date.now() < _bbRenewAfter) return live();
+  for(let go=0; go<2; go++){
+    const rt = localStorage.getItem('bb_cc_rt');
+    if(!rt || rt===_bbDeadRt) break;
+    let r, d;
+    try{
+      r=await fetch(`${SB_URL}/auth/v1/token?grant_type=refresh_token`,{
+        method:'POST',headers:{'apikey':SB_KEY,'Content-Type':'application/json'},
+        body:JSON.stringify({refresh_token:rt})});
+      d=await r.json().catch(()=>null);
+    }catch(e){ r=null; }
+    if(r && r.ok && d && d.access_token){
+      AUTH_TOKEN=d.access_token; AUTH_REFRESH=d.refresh_token||rt;
+      AUTH_EXP=Date.now()+((d.expires_in||3600)*1000); _bbRenewAfter=0; _bbAuthState='in';
+      localStorage.setItem('bb_cc_rt',AUTH_REFRESH);
+      return AUTH_TOKEN;
+    }
+    if(!r || r.status===429 || r.status>=500){          // no answer is not a no: keep the sign-in, ask again in 10 seconds
+      _bbAuthState='offline'; _bbRenewAfter=Date.now()+10000; return live();
+    }
+    _bbDeadRt=rt;                                       // refused: never send this one again, but try a newer one another tab may have left
+    if(localStorage.getItem('bb_cc_rt')===rt) localStorage.removeItem('bb_cc_rt');
+  }
+  if(live()) return AUTH_TOKEN;                         // still good for its last two minutes
+  bbSessionEnded(); return null;
+}
+/* The sign-in is over. Say so and ask, with the page kept underneath so nothing half typed is lost. */
+function bbSessionEnded(){
+  AUTH_TOKEN=null; AUTH_REFRESH=null; AUTH_EXP=0; _bbAuthState='out';
+  const who=ROLE;
+  if(who!=='th' && who!=='sh') return;                  // at start-up initApp shows the screen itself
+  if(bbGate.isShut()) return;
+  bbGate.shut();
+  bbShowLogin('Your sign-in has ended, so the Command Centre stopped reading. Type your password to carry on. Nothing on your screen was lost.');
+  selectCard(who);
+}
+function bbShowLogin(note){
+  const ls=document.getElementById('login-screen'); if(!ls) return;
+  let n=document.getElementById('login-note');
+  if(!n){ n=document.createElement('div'); n.id='login-note'; n.setAttribute('role','status');
+    n.style.cssText='max-width:440px;margin:0 auto 18px;padding:12px 16px;border-radius:12px;background:var(--surface);border:1px solid var(--border-strong,var(--border));color:var(--text);font-size:14px;line-height:1.5;text-align:center';
+    const cards=ls.querySelector('.login-cards'); cards.parentNode.insertBefore(n,cards); }
+  n.textContent=note||''; n.style.display=note?'block':'none';
+  ls.style.display='flex'; ls.style.opacity='1'; ls.style.zIndex='100000';      /* above any open sheet */
+}
+/* A founder's request never goes out under the public key. With no live ticket it carries one the server refuses, so the page says
+   "could not read" and not "LKR 0". Demo and signed out keep the public key. */
+function bbBearer(){ return 'Bearer ' + (AUTH_TOKEN || (AUTH_ROLE ? 'signed-out' : SB_KEY)); }
 
 /* ══════════════════════════════════════
    DEMO MODE — fake sample data (touches no real records)
@@ -6736,9 +6820,9 @@ const DEMO_DATA = {
     {id:907001,client_id:901004,title:'Bloom product shoot',shoot_date:'2026-06-24',status:'scheduled'}
   ],
   team_members: [
-    {id:908001,name:'NIRVANA',active:true},{id:908002,name:'KANEESHA',active:true},
-    {id:908003,name:'RAJEEWA',active:true},{id:908004,name:'RAMANI',active:true},
-    {id:908005,name:'SUHANA',active:true}
+    {id:908001,name:'NIRVANA',role:'SMM Head',active:true},{id:908002,name:'KANEESHA',role:'SMM',active:true},
+    {id:908003,name:'RAJEEWA',role:'Video Editor',active:true},{id:908004,name:'RAMANI',role:'Graphic Designer',active:true},
+    {id:908005,name:'SUHANA',role:'SMM',active:true}
   ],
   missions: [{id:909001,title:'Hit 25 retainer clients',status:'active',progress:60}],
   agent_alerts: []
@@ -6876,6 +6960,10 @@ async function initApp(){
     AUTH_ROLE=saved;
     const tok = await bbAuthEnsure();
     if(tok){ activateRole(saved,false); }
+    else if(_bbAuthState==='offline'){                  // no internet at start-up is not a sign-out
+      bbShowLogin('The Command Centre cannot reach the internet. You are still signed in. Trying again every few seconds.');
+      setTimeout(()=>{ if(!ROLE) initApp(); },10500);
+    }
     else {
       AUTH_ROLE=null;
       localStorage.removeItem('bb_cc_role');
@@ -6894,6 +6982,9 @@ function selectRole(role){
 }
 
 function activateRole(role,animate){
+  /* whatever was read before this person came in was read as somebody else: forget it */
+  Object.keys(_sbCache).forEach(k=>delete _sbCache[k]);
+  const _ln=document.getElementById('login-note'); if(_ln) _ln.style.display='none';
   ROLE=role;
   DEMO_MODE = (role === 'demo');   // demo serves fake sample data, touches no real records
 
@@ -6948,12 +7039,15 @@ function activateRole(role,animate){
     app.style.opacity='1';
   }
 
+  _bbNavTouched=0;                                      // the page we open for them is the start, not a step
+  bbGate.open();
   updateClock();
   loadAll();
   loadNotifications();
 }
 
 function signOut(){
+  bbGate.shut();
   localStorage.removeItem('bb_cc_role');
   localStorage.removeItem('bb_cc_rt');   // or the next visitor resumes this session
   AUTH_TOKEN=null; AUTH_REFRESH=null; AUTH_ROLE=null; AUTH_EXP=0;
@@ -7757,7 +7851,26 @@ setInterval(()=>{if(ROLE&&!document.hidden)loadAll();},420000);
 ══════════════════════════════════════ */
 let CURRENT_PAGE = 'dashboard';
 
+/* BACK GOES TO THE PAGE BEFORE (L-CC-057, 16 Dec 2026). Pages changed on screen but never in the browser's history, so one Back from any
+   page threw the person out of the Command Centre. Each page the person opens is now a step; the page the app opens by itself is not.
+   Sheets keep their own step (bbOverlay, bbSettings), so Back closes a sheet first, then goes to the page before. */
+let _bbNavTouched=0, _bbNavBack=false;
+['pointerdown','keydown'].forEach(function(e){ window.addEventListener(e,function(){ _bbNavTouched=Date.now(); },true); });
+function bbNavStep(page){
+  if(_bbNavBack || !ROLE) return;
+  try{
+    if(page===CURRENT_PAGE && history.state && history.state.bbPage===page) return;
+    if(page===CURRENT_PAGE || !_bbNavTouched) history.replaceState({bbPage:page},'');
+    else { if(!history.state) history.replaceState({bbPage:CURRENT_PAGE},''); history.pushState({bbPage:page},''); }
+  }catch(e){}
+}
+window.addEventListener('popstate',function(e){
+  const to=e.state&&e.state.bbPage;
+  if(!to || !ROLE || to===CURRENT_PAGE || !document.getElementById('page-'+to)) return;
+  _bbNavBack=true; try{ window.showPage(to); } finally { _bbNavBack=false; }
+});
 function showPage(page) {
+  bbNavStep(page);
   // Close sidebar on mobile
   document.getElementById('sidebar').classList.remove('open');
   document.getElementById('nav-mask').classList.remove('open');
@@ -8564,7 +8677,7 @@ function sbWriteToast(msg,ok){
     let t=document.getElementById('sb-write-toast');
     if(!t){t=document.createElement('div');t.id='sb-write-toast';document.body.appendChild(t);}
     t.setAttribute('role','status');
-    t.style.cssText='position:fixed;bottom:80px;left:50%;transform:translateX(-50%);max-width:calc(100vw - 32px);background:var(--surface,#1e293b);border:1px solid var(--border);border-left:3px solid '+(ok?'#6366f1':'#ef4444')+';color:var(--text,#f1f5f9);padding:10px 18px;border-radius:8px;font-size:12px;font-weight:600;z-index:9999;box-shadow:0 8px 24px rgba(0,0,0,.4)';
+    t.style.cssText='pointer-events:none;position:fixed;bottom:80px;left:50%;transform:translateX(-50%);max-width:calc(100vw - 32px);background:var(--surface,#1e293b);border:1px solid var(--border);border-left:3px solid '+(ok?'#6366f1':'#ef4444')+';color:var(--text,#f1f5f9);padding:10px 18px;border-radius:8px;font-size:12px;font-weight:600;z-index:9999;box-shadow:0 8px 24px rgba(0,0,0,.4)';
     t.textContent=msg;
     clearTimeout(_sbToastTimer);_sbToastTimer=setTimeout(()=>t.remove(),5000);
   }catch(e){}
@@ -8857,7 +8970,7 @@ async function autoScoreClientHealth(){
     }
     try{renderAll();}catch(e){}
     const toast=document.createElement('div');
-    toast.style.cssText='position:fixed;bottom:80px;left:50%;transform:translateX(-50%);background:var(--surface,#1e293b);border:1px solid var(--border);border-left:3px solid #6366f1;color:var(--text,#f1f5f9);padding:10px 18px;border-radius:8px;font-size:12px;font-weight:600;z-index:9999;box-shadow:0 8px 24px rgba(0,0,0,.4);white-space:nowrap';
+    toast.style.cssText='pointer-events:none;position:fixed;bottom:80px;left:50%;transform:translateX(-50%);background:var(--surface,#1e293b);border:1px solid var(--border);border-left:3px solid #6366f1;color:var(--text,#f1f5f9);padding:10px 18px;border-radius:8px;font-size:12px;font-weight:600;z-index:9999;box-shadow:0 8px 24px rgba(0,0,0,.4);white-space:nowrap';
     toast.textContent='⚡ Health auto-scored: '+updates.length+' client'+(updates.length>1?'s':'')+' updated';
     document.body.appendChild(toast); setTimeout(()=>toast.remove(),4000);
   } catch(e){ console.warn('[Health] Auto-score error:',e); }
@@ -11431,7 +11544,7 @@ function renderFinYearly(){
     <div class="card" style="padding:0;overflow:hidden">
       <table class="fin-yr-table">
         <thead><tr><th>Month</th><th>Revenue</th><th>Costs</th><th>Profit</th><th>Margin</th></tr></thead>
-        <tbody>${rows||'<tr><td colspan="5" style="text-align:center;padding:20px;color:var(--text-3)">No data yet for ${_fy}</td></tr>'}</tbody>
+        <tbody>${rows||`<tr><td colspan="5" style="text-align:center;padding:20px;color:var(--text-3)">No data yet for ${_fy}</td></tr>`}</tbody>
         <tfoot><tr><td>TOTAL</td><td style="color:var(--green)">LKR ${totRev.toLocaleString()}</td><td style="color:var(--red)">LKR ${totCost.toLocaleString()}</td><td style="color:${totPft>=0?'var(--green)':'var(--red)'}">LKR ${totPft.toLocaleString()}</td><td style="color:var(--amber)">${totMg}%</td></tr></tfoot>
       </table>
     </div>`;

@@ -119,6 +119,22 @@ elif os.path.exists(node):
         bad = [l.strip() for l in r.stdout.splitlines() if l.startswith("FAIL")]
         problems.append(f"SIGN-IN SCREEN  {len(bad)} check(s) failed, first: {(bad or ['?'])[0][:140]} (L-CC-051)")
 
+# ---- 9. The faults of 15 Dec 2026, each with a check that was seen to fail on the old page ----------
+# session: the sign-in never dies quietly (L-CC-054). back: Back never throws anybody out (L-CC-057).
+# pages: every page opens for both founders and Demo, on a phone and a desk, with no script error, no refused read, no broken words,
+# no list cut at 1,000 rows (L-CC-055) and nothing real in Demo (L-CC-056). It needs the internet and takes about four minutes.
+for f, what, lesson, extra in (("session.check.mjs", "SIGN-IN LIFE", "L-CC-054", []), ("back.check.mjs", "BACK BUTTON", "L-CC-057", []), ("pages.check.mjs", "EVERY PAGE", "L-CC-055", ["--quick"])):
+    C = HTML.with_name(f)
+    if not C.exists():
+        problems.append(f"{what}  {f} is missing ({lesson})")
+    elif not os.path.exists(node):
+        problems.append(f"{what}  {f} could not run, no node at {node} ({lesson})")
+    else:
+        r = subprocess.run([node, str(C), str(HTML), *extra], capture_output=True, text=True)
+        if r.returncode:
+            bad = [l.strip() for l in r.stdout.splitlines() if l.startswith("FAIL") or "NOT RUN" in l]
+            problems.append(f"{what}  {len(bad)} check(s) failed, first: {(bad or [r.stderr.strip()[-140:] or '?'])[0][:200]} ({lesson})")
+
 # ---- report -----------------------------------------------------------------
 problems = sorted(set(problems))
 if problems:
